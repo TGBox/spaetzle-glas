@@ -35,6 +35,13 @@ import {
   simulatedDate,
 } from "./preview/previewTools";
 import { AppUi } from "./ui/appUi";
+import { DEFAULT_LULLABY_VOLUME } from "./audio/lullabies";
+import { DAY_LINES, NIGHT_LINES } from "./data/shootingStarLines";
+import {
+  isNightTime,
+  readNightOverride,
+  ShootingStarPicker,
+} from "./domain/shootingStars";
 
 function registerServiceWorker(): void {
   if ("serviceWorker" in navigator) {
@@ -58,13 +65,21 @@ const WAKE_CHARGE_PER_STRENGTH = 0.11;
 const WAKE_CHARGE_DECAY_PER_TICK = 0.0125;
 const WAKE_CHARGE_TICK_MS = 100;
 
+let screenWakeLock: WakeLockSentinel | null = null;
+
 /** Keeps the display on while she plays with the jar (no touches happen while shaking). */
 async function requestScreenWakeLock(): Promise<void> {
   try {
-    await navigator.wakeLock?.request("screen");
+    screenWakeLock = (await navigator.wakeLock?.request("screen")) ?? null;
   } catch {
     // Unsupported or denied (e.g. low power mode); the jar works without it.
   }
+}
+
+/** Lets the display go dark again (after the music box's sleep timer). */
+function releaseScreenWakeLock(): void {
+  void screenWakeLock?.release().catch(() => undefined);
+  screenWakeLock = null;
 }
 
 function bootstrap(): void {
@@ -85,10 +100,36 @@ function bootstrap(): void {
     previewDay === null ? new Date() : simulatedDate(previewDay);
   let constellationMode = false;
   let todayCharge = 0;
+  /** `?preview=true&night=1` (or `night=0`) forces the night light on or off for testing. */
+  const nightOverride = previewMode
+    ? readNightOverride(window.location.search)
+    : null;
+  let nightMode = false;
+  let greetedThisNight = false;
+  const shootingStars = new ShootingStarPicker({ preview: previewMode });
+  /** Music box: lullabies in a dark, slowly drifting jar, with a sleep timer. */
+  let lullabyActive = false;
+  let lullabyMinutes = 30;
+  let lullabyEndsAt = 0;
+  let lullabyCheckId: number | null = null;
+  let lullabyExitId: number | null = null;
+  const LULLABY_VOLUME_KEY = "spaetzle-glas-lullaby-volume";
+  const readLullabyVolume = (): number => {
+    try {
+      const stored = Number(localStorage.getItem(LULLABY_VOLUME_KEY));
+      return localStorage.getItem(LULLABY_VOLUME_KEY) !== null && stored >= 0 && stored <= 100
+        ? stored
+        : DEFAULT_LULLABY_VOLUME;
+    } catch {
+      return DEFAULT_LULLABY_VOLUME;
+    }
+  };
+  let lullabyVolume = readLullabyVolume();
 
   const physics = new StarPhysicsWorld();
   const soundscape = new SoundscapeController(appState.muted);
   const haptics = new Haptics();
+  soundscape.setLullabyVolume(lullabyVolume);
 
   let jarScene: JarScene | null = null;
   let motionController: MotionController | null = null;
@@ -133,6 +174,10 @@ function bootstrap(): void {
   };
 
   const handleSelectStar = (day: number): void => {
+    if (lullabyActive) {
+      // Little hands on the screen should not open cards during the music box.
+      return;
+    }
     void soundscape.unlock();
     haptics.tick();
     const now = getNow();
@@ -185,6 +230,52 @@ function bootstrap(): void {
     }
   };
 
+  /** A quick upward swipe sends a shooting star with one of his lines out of the jar. */
+  const sendShootingStar = (): void => {
+    if (!appState.unlockedJar || ui.isOverlayOpen() || lullabyActive) {
+      return;
+    }
+    const line = nightMode
+      ? shootingStars.next("night", NIGHT_LINES)
+      : shootingStars.next("day", DAY_LINES);
+    if (line === null) {
+      return;
+    }
+    void soundscape.unlock().then(() => soundscape.playShootingStar(nightMode));
+    haptics.tick();
+    jarScene?.registerShakeBurst(0.4);
+    ui.showShootingStar(line);
+  };
+
+  /** Switches the dimmed night light on at 22 o'clock and off again at 6. */
+  const syncNightMode = (): void => {
+    const night = nightOverride ?? isNightTime(new Date());
+    if (night === nightMode) {
+      return;
+    }
+    nightMode = night;
+    if (!night) {
+      greetedThisNight = false;
+    }
+    jarScene?.setNightMode(night);
+    ui.setNightMode(night);
+    soundscape.setNightMode(night);
+  };
+
+  /** After the jar wakes: missed stars, a good-night star at night, and the gesture hint once. */
+  const greetAfterWake = (): void => {
+    announceMissedStars();
+    if (nightMode && !greetedThisNight) {
+      greetedThisNight = true;
+      window.setTimeout(sendShootingStar, 1800);
+    }
+    if (shootingStars.consumeHint()) {
+      window.setTimeout(() => {
+        ui.showToast("Neu im Glas: Wisch schnell nach oben, dann fliegt eine Sternschnuppe heraus ✨");
+      }, 3400);
+    }
+  };
+
   /**
    * Reacts to a shake from the sensors, the shake button, or the unlock flourish:
    * tumbles the stars and gradually wakes today's unopened star until it opens.
@@ -203,7 +294,7 @@ function bootstrap(): void {
     }
     jarScene?.registerShakeBurst(0.35 + strength * 0.5);
 
-    if (constellationMode || ui.isOverlayOpen()) {
+    if (constellationMode || ui.isOverlayOpen() || lullabyActive) {
       return;
     }
     const unopenedToday = getUnopenedTodayDay();
@@ -219,6 +310,71 @@ function bootstrap(): void {
     }
     setTodayCharge(nextCharge);
     soundscape.playChargeStep(nextCharge);
+  };
+
+  const showLullabyTimeLeft = (): void => {
+    const minutesLeft = Math.ceil((lullabyEndsAt - Date.now()) / 60_000);
+    ui.setLullabyTimer(lullabyMinutes, minutesLeft);
+  };
+
+  const setLullabyTimer = (minutes: number): void => {
+    lullabyMinutes = minutes;
+    lullabyEndsAt = Date.now() + minutes * 60_000;
+    showLullabyTimeLeft();
+  };
+
+  /** Ends the music box; after the sleep timer it fades slowly and lets the screen sleep. */
+  const stopLullaby = (fadeSeconds: number, bySleepTimer: boolean): void => {
+    if (!lullabyActive) {
+      return;
+    }
+    lullabyActive = false;
+    soundscape.stopLullaby(fadeSeconds);
+    if (lullabyCheckId !== null) {
+      window.clearInterval(lullabyCheckId);
+      lullabyCheckId = null;
+    }
+    if (bySleepTimer) {
+      releaseScreenWakeLock();
+    }
+    lullabyExitId = window.setTimeout(() => {
+      lullabyExitId = null;
+      jarScene?.setLullabyMode(false);
+      ui.setLullabyActive(false);
+    }, bySleepTimer ? fadeSeconds * 1000 : 0);
+  };
+
+  const startLullaby = (): void => {
+    if (lullabyActive) {
+      return;
+    }
+    lullabyActive = true;
+    if (lullabyExitId !== null) {
+      window.clearTimeout(lullabyExitId);
+      lullabyExitId = null;
+    }
+    haptics.tick();
+    if (appState.muted) {
+      // She asked for music, so the sound comes back on.
+      appState = setMutedState(appState, false);
+      soundscape.setMuted(false);
+      syncAllViews();
+    }
+    setTodayCharge(0);
+    ui.closeCardModal();
+    jarScene?.setLullabyMode(true);
+    ui.setLullabyActive(true);
+    ui.setLullabyVolume(lullabyVolume);
+    setLullabyTimer(lullabyMinutes);
+    void soundscape.startLullaby(0, (title) => ui.setLullabyTitle(title));
+    void requestScreenWakeLock();
+    lullabyCheckId = window.setInterval(() => {
+      if (Date.now() >= lullabyEndsAt) {
+        stopLullaby(8, true);
+      } else {
+        showLullabyTimeLeft();
+      }
+    }, 10_000);
   };
 
   const ui = new AppUi(root, {
@@ -242,7 +398,7 @@ function bootstrap(): void {
           "Ohne Bewegungssensoren: Ziehe durch das Glas oder tippe auf „Schütteln“"
         );
       } else {
-        announceMissedStars();
+        greetAfterWake();
       }
     },
     onWakeJar: () => {
@@ -251,7 +407,7 @@ function bootstrap(): void {
       haptics.tick();
       handleShake(0.6);
       void requestScreenWakeLock();
-      announceMissedStars();
+      greetAfterWake();
     },
     onSelectStar: handleSelectStar,
     onOpenTodayStar: () => {
@@ -329,6 +485,28 @@ function bootstrap(): void {
       void soundscape.unlock();
       haptics.tick();
       soundscape.playLockedTap();
+    },
+    onStartLullaby: startLullaby,
+    onNextLullaby: () => {
+      haptics.tick();
+      soundscape.nextLullaby();
+    },
+    onStopLullaby: () => {
+      haptics.tick();
+      stopLullaby(1.2, false);
+    },
+    onLullabyTimer: (minutes: number) => {
+      haptics.tick();
+      setLullabyTimer(minutes);
+    },
+    onLullabyVolume: (percent: number) => {
+      lullabyVolume = percent;
+      soundscape.setLullabyVolume(percent);
+      try {
+        localStorage.setItem(LULLABY_VOLUME_KEY, String(percent));
+      } catch {
+        // The slider still works for this visit.
+      }
     },
     onTogglePreviewSecret: () => {
       previewAll = !previewAll;
@@ -421,15 +599,27 @@ function bootstrap(): void {
     onStarTap: handleSelectStar,
     onCollision: (intensity, day) => {
       // Stay quiet while a card is open so chimes never talk over her music or videos.
-      if (!ui.isOverlayOpen()) {
+      if (!ui.isOverlayOpen() && !lullabyActive) {
         soundscape.playCollisionChime(intensity, day);
       }
     },
     onGlassKnock: () => {
+      if (lullabyActive) {
+        return;
+      }
       void soundscape.unlock();
       soundscape.playGlassKnock();
       haptics.tick();
     },
+    onFlickUp: sendShootingStar,
+  });
+
+  syncNightMode();
+  window.setInterval(syncNightMode, 60_000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      syncNightMode();
+    }
   });
 
   // Today's star slowly falls back asleep when she stops shaking.

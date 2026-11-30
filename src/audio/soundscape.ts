@@ -1,3 +1,27 @@
+import { ChimeLimiter } from "./chimeLimiter";
+import {
+  DEFAULT_LULLABY_VOLUME,
+  LULLABIES,
+  lullabyVolumeToGain,
+  scheduleLullaby,
+  type NoteEvent,
+} from "./lullabies";
+
+/** Pause between two lullabies, in seconds. */
+const LULLABY_GAP_SECONDS = 3;
+/** Notes are scheduled this far ahead so timers on a busy phone never cause gaps. */
+const LULLABY_LOOKAHEAD_SECONDS = 1.2;
+
+interface LullabyRun {
+  gain: GainNode;
+  timerId: number;
+  songIndex: number;
+  events: NoteEvent[];
+  duration: number;
+  nextEvent: number;
+  songStart: number;
+}
+
 const PENTATONIC_FREQUENCIES: readonly number[] = [
   587.33, // D5
   659.25, // E5
@@ -26,10 +50,22 @@ export class SoundscapeController {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private muted = false;
-  private lastChimeTimeMs = 0;
+  private readonly chimeLimiter = new ChimeLimiter();
+  /** Night light: all jar sounds play softer. */
+  private nightFactor = 1;
+  private lullaby: LullabyRun | null = null;
+  /** Volume slider of the music box; stays between songs and runs. */
+  private lullabyVolumeGain: GainNode | null = null;
+  private lullabyVolume = lullabyVolumeToGain(DEFAULT_LULLABY_VOLUME);
+  private onLullabyChange: ((title: string) => void) | null = null;
 
   constructor(initialMuted = false) {
     this.muted = initialMuted;
+  }
+
+  /** Softer chimes at night (22 to 6 o'clock). */
+  public setNightMode(night: boolean): void {
+    this.nightFactor = night ? 0.6 : 1;
   }
 
   public isMuted(): boolean {
@@ -92,17 +128,17 @@ export class SoundscapeController {
       return;
     }
 
-    const nowMs = performance.now();
-    if (nowMs - this.lastChimeTimeMs < 75) {
+    const busyFactor = this.chimeLimiter.decide(performance.now(), intensity);
+    if (busyFactor === null) {
       return;
     }
-    this.lastChimeTimeMs = nowMs;
 
     const freqIndex =
       Math.abs(day * 3 + Math.round(intensity * 5)) %
       PENTATONIC_FREQUENCIES.length;
     const freq = PENTATONIC_FREQUENCIES[freqIndex];
-    const volume = Math.min(0.18, 0.03 + intensity * 0.14);
+    const volume =
+      Math.min(0.14, 0.03 + intensity * 0.11) * busyFactor * this.nightFactor;
 
     this.playBellTone(freq, this.ctx.currentTime, 0.95, volume);
   }
@@ -243,6 +279,23 @@ export class SoundscapeController {
   /**
    * Plays a short, bright "tink" when knocking on the glass.
    */
+  /** A soft rising glissando for a shooting star (quieter at night). */
+  public playShootingStar(night = false): void {
+    if (this.muted || !this.ctx || !this.masterGain) {
+      return;
+    }
+    const start = this.ctx.currentTime;
+    const volume = night ? 0.045 : 0.08;
+    [3, 4, 5, 6, 8].forEach((index, step) => {
+      this.playBellTone(
+        PENTATONIC_FREQUENCIES[index],
+        start + step * 0.06,
+        0.9,
+        volume
+      );
+    });
+  }
+
   public playGlassKnock(): void {
     if (this.muted || !this.ctx || !this.masterGain) {
       return;
@@ -253,11 +306,139 @@ export class SoundscapeController {
     this.playBellTone(1760.0, now + 0.012, 0.4, 0.05);
   }
 
+  /**
+   * Starts the music box at `songIndex` and then plays all lullabies in turn.
+   * `onSongChange` gets the title whenever a new song begins.
+   */
+  public async startLullaby(
+    songIndex: number,
+    onSongChange: (title: string) => void
+  ): Promise<void> {
+    await this.unlock();
+    if (!this.ctx || !this.masterGain) {
+      return;
+    }
+    this.stopLullaby(0.3);
+    if (!this.lullabyVolumeGain) {
+      this.lullabyVolumeGain = this.ctx.createGain();
+      this.lullabyVolumeGain.gain.value = this.lullabyVolume;
+      this.lullabyVolumeGain.connect(this.masterGain);
+    }
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(1, this.ctx.currentTime + 1.2);
+    gain.connect(this.lullabyVolumeGain);
+    this.onLullabyChange = onSongChange;
+    this.lullaby = {
+      gain,
+      timerId: window.setInterval(() => this.tickLullaby(), 150),
+      songIndex: -1,
+      events: [],
+      duration: 0,
+      nextEvent: 0,
+      songStart: 0,
+    };
+    this.beginSong(songIndex, this.ctx.currentTime + 0.4);
+    this.tickLullaby();
+  }
+
+  /** Sets the music box volume from the slider (0..100). */
+  public setLullabyVolume(percent: number): void {
+    this.lullabyVolume = lullabyVolumeToGain(percent);
+    if (this.ctx && this.lullabyVolumeGain) {
+      this.lullabyVolumeGain.gain.setTargetAtTime(
+        this.lullabyVolume,
+        this.ctx.currentTime,
+        0.08
+      );
+    }
+  }
+
+  /** Skips to the next lullaby. */
+  public nextLullaby(): void {
+    if (!this.ctx || !this.lullaby) {
+      return;
+    }
+    // Let the notes already scheduled ring out, then start the next song.
+    const run = this.lullaby;
+    run.gain.gain.cancelScheduledValues(this.ctx.currentTime);
+    run.gain.gain.setValueAtTime(run.gain.gain.value, this.ctx.currentTime);
+    run.gain.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.25);
+    const onChange = this.onLullabyChange ?? (() => undefined);
+    const next = (run.songIndex + 1) % LULLABIES.length;
+    window.clearInterval(run.timerId);
+    this.lullaby = null;
+    window.setTimeout(() => run.gain.disconnect(), 400);
+    void this.startLullaby(next, onChange);
+  }
+
+  /** Fades the music box out over `fadeSeconds` and stops it. */
+  public stopLullaby(fadeSeconds = 1.5): void {
+    const run = this.lullaby;
+    if (!run || !this.ctx) {
+      return;
+    }
+    this.lullaby = null;
+    window.clearInterval(run.timerId);
+    const now = this.ctx.currentTime;
+    run.gain.gain.cancelScheduledValues(now);
+    run.gain.gain.setValueAtTime(Math.max(0.0001, run.gain.gain.value), now);
+    run.gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.05, fadeSeconds));
+    window.setTimeout(() => run.gain.disconnect(), (fadeSeconds + 0.3) * 1000);
+  }
+
+  public isLullabyPlaying(): boolean {
+    return this.lullaby !== null;
+  }
+
+  private beginSong(songIndex: number, startTime: number): void {
+    if (!this.lullaby) {
+      return;
+    }
+    const index = ((songIndex % LULLABIES.length) + LULLABIES.length) % LULLABIES.length;
+    const { events, duration } = scheduleLullaby(LULLABIES[index]);
+    Object.assign(this.lullaby, {
+      songIndex: index,
+      events,
+      duration,
+      nextEvent: 0,
+      songStart: startTime,
+    });
+    this.onLullabyChange?.(LULLABIES[index].title);
+  }
+
+  private tickLullaby(): void {
+    const run = this.lullaby;
+    if (!run || !this.ctx) {
+      return;
+    }
+    const horizon = this.ctx.currentTime + LULLABY_LOOKAHEAD_SECONDS;
+    while (
+      run.nextEvent < run.events.length &&
+      run.songStart + run.events[run.nextEvent].start < horizon
+    ) {
+      const note = run.events[run.nextEvent];
+      this.playBellTone(
+        note.frequency,
+        Math.max(this.ctx.currentTime, run.songStart + note.start),
+        note.ring,
+        0.085,
+        run.gain
+      );
+      run.nextEvent++;
+    }
+    const songEnd = run.songStart + run.duration + LULLABY_GAP_SECONDS;
+    if (run.nextEvent >= run.events.length && songEnd < horizon) {
+      this.beginSong(run.songIndex + 1, songEnd);
+    }
+  }
+
   private playBellTone(
     frequency: number,
     startTime: number,
     duration: number,
-    peakVolume: number
+    peakVolume: number,
+    destination?: AudioNode
   ): void {
     if (!this.ctx || !this.masterGain) {
       return;
@@ -284,7 +465,7 @@ export class SoundscapeController {
     oscFundamental.connect(gain);
     oscOvertone.connect(overtoneGain);
     overtoneGain.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(destination ?? this.masterGain);
 
     oscFundamental.start(startTime);
     oscOvertone.start(startTime);

@@ -2231,3 +2231,303 @@ body:has(.preview-bar) .modal-shell {
   line-height: 1.4;
   text-align: center;
 }
+
+/* ---------- Sternschnuppe ---------- */
+
+.shooting-star {
+  position: fixed;
+  top: 30%;
+  left: 50%;
+  z-index: 25;
+  width: min(340px, calc(100vw - 40px));
+  transform: translateX(-50%);
+  padding: 18px 20px;
+  --star-bg: rgba(28, 17, 38, 0.9);
+  --star-border: rgba(255, 212, 121, 0.45);
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--gold-soft);
+  font: inherit;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.shooting-star-trail {
+  position: absolute;
+  left: 50%;
+  bottom: -140px;
+  width: 4px;
+  height: 120px;
+  border-radius: 4px;
+  background: linear-gradient(to top, transparent, var(--gold) 70%, #fff);
+  box-shadow: 0 0 14px rgba(255, 212, 121, 0.9);
+  opacity: 0;
+  transform-origin: top center;
+}
+
+.shooting-star-text {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+}
+
+.shooting-star.is-flying {
+  animation: shootingCardIn 0.6s ease-out 0.45s forwards;
+}
+
+.shooting-star.is-flying .shooting-star-text {
+  animation: shootingTextIn 0.6s ease-out 0.55s forwards;
+}
+
+.shooting-star.is-flying .shooting-star-trail {
+  animation: shootingTrail 0.7s ease-in forwards;
+}
+
+@keyframes shootingTrail {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 40vh) rotate(18deg) scaleY(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -20px) rotate(18deg) scaleY(1);
+  }
+}
+
+@keyframes shootingCardIn {
+  from {
+    transform: translateX(-50%) translateY(14px) scale(0.96);
+  }
+  to {
+    background: var(--star-bg);
+    border-color: var(--star-border);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 28px rgba(255, 212, 121, 0.18);
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+@keyframes shootingTextIn {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shooting-star.is-flying {
+    animation: none;
+    background: var(--star-bg);
+    border-color: var(--star-border);
+  }
+  .shooting-star.is-flying .shooting-star-text {
+    animation: none;
+    opacity: 1;
+  }
+  .shooting-star.is-flying .shooting-star-trail {
+    animation: none;
+  }
+}
+
+/* ---------- Nachtlicht (22 bis 6 Uhr) ---------- */
+
+html.is-night,
+html.is-night body {
+  background: radial-gradient(circle at 50% 55%, #1d1008 0%, #0a0507 50%, #020103 100%);
+}
+
+/* Darkens the edges so only the jar glows, like a night light on the nightstand. */
+#app::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 70% 55% at 50% 58%,
+    transparent 30%,
+    rgba(2, 1, 3, 0.78) 100%
+  );
+  opacity: 0;
+  transition: opacity 1.5s ease;
+}
+
+html.is-night #app::after {
+  opacity: 1;
+}
+
+@media print {
+  #app::after {
+    display: none;
+  }
+}
+
+.hud-layer {
+  transition: opacity 1.5s ease;
+}
+
+html.is-night .hud-layer {
+  opacity: 0.5;
+}
+
+.pill-night {
+  background: rgba(150, 160, 230, 0.16);
+  border-color: rgba(170, 180, 240, 0.45);
+  color: #d9dcff;
+}
+
+html.is-night .shooting-star {
+  --star-bg: rgba(16, 10, 22, 0.92);
+  --star-border: rgba(255, 212, 121, 0.3);
+  color: rgba(255, 232, 184, 0.88);
+}
+
+/* ---------- Spieluhr ---------- */
+
+html.is-lullaby .hud-top,
+html.is-lullaby .hud-bottom {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+html.is-lullaby .hud-layer * {
+  pointer-events: none !important;
+}
+
+html.is-lullaby,
+html.is-lullaby body {
+  background: radial-gradient(circle at 50% 55%, #120a14 0%, #060307 55%, #010102 100%);
+}
+
+html.is-lullaby #app::after {
+  opacity: 1;
+}
+
+.lullaby-panel {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 14px) + 16px);
+  z-index: 12;
+  width: min(360px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  padding: 14px 16px 16px;
+  border: 1px solid rgba(255, 212, 121, 0.22);
+  border-radius: 24px;
+  background: rgba(14, 9, 18, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(255, 232, 184, 0.85);
+  text-align: center;
+  animation: lullabyPanelIn 1s ease-out both;
+}
+
+.lullaby-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.lullaby-kicker svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lullaby-title {
+  margin: 4px 0 12px;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+}
+
+.lullaby-timer {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lullaby-chip {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 212, 121, 0.25);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.lullaby-chip.is-active {
+  background: rgba(255, 212, 121, 0.18);
+  border-color: rgba(255, 212, 121, 0.6);
+  color: var(--gold-soft);
+}
+
+.lullaby-remaining {
+  margin: 8px 0 12px;
+  font-size: 0.78rem;
+  opacity: 0.6;
+}
+
+.lullaby-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.lullaby-actions .btn {
+  color: rgba(255, 232, 184, 0.85);
+}
+
+.lullaby-volume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 4px 14px;
+}
+
+.lullaby-volume input {
+  flex: 1;
+  accent-color: var(--gold);
+  min-height: 32px;
+}
+
+.lullaby-volume-label {
+  font-size: 0.74rem;
+  opacity: 0.6;
+}
+
+/* Keeps the moon button in the same row as the other buttons. */
+.hud-actions-bottom .btn-primary {
+  flex-basis: 150px;
+}
+
+.hud-actions-bottom .icon-btn {
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+/* The preview bar sits at the very bottom; keep the panel above it. */
+html:has(.preview-bar) .lullaby-panel {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+}
+
+@keyframes lullabyPanelIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}

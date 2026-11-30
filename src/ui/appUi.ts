@@ -45,6 +45,11 @@ export interface UiHandlers {
   ) => void;
   readonly onBeeMiss: () => void;
   readonly onTogglePreviewSecret: () => void;
+  readonly onStartLullaby: () => void;
+  readonly onNextLullaby: () => void;
+  readonly onStopLullaby: () => void;
+  readonly onLullabyTimer: (minutes: number) => void;
+  readonly onLullabyVolume: (percent: number) => void;
 }
 
 const ICON_ATTRIBUTES =
@@ -53,6 +58,7 @@ const ICON_ATTRIBUTES =
 const ICON_SOUND_ON = `<svg ${ICON_ATTRIBUTES}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>`;
 const ICON_SOUND_OFF = `<svg ${ICON_ATTRIBUTES}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
 const ICON_CONSTELLATION = `<svg ${ICON_ATTRIBUTES}><path d="M12 20.5s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.6-7.5 10-7.5 10z"/><circle cx="12" cy="7.6" r="0.9" fill="currentColor"/><circle cx="4.5" cy="10.5" r="0.9" fill="currentColor"/><circle cx="19.5" cy="10.5" r="0.9" fill="currentColor"/><circle cx="12" cy="20.5" r="0.9" fill="currentColor"/></svg>`;
+const ICON_MOON = `<svg ${ICON_ATTRIBUTES}><path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/></svg>`;
 const ICON_GALLERY = `<svg ${ICON_ATTRIBUTES}><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>`;
 const JAR_EMBLEM = `<svg viewBox="0 0 64 72" width="64" height="72" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="21" y="4" width="22" height="8" rx="3"/><path d="M18 15h28"/><path d="M21 15c0 6-9 8-9 18v25a8 8 0 0 0 8 8h24a8 8 0 0 0 8-8V33c0-10-9-12-9-18"/><path d="M32 29l3.4 7.2 7.8 1-5.7 5.4 1.5 7.8L32 46.6l-7 3.8 1.5-7.8-5.7-5.4 7.8-1z" fill="currentColor" stroke="none"/></svg>`;
 
@@ -168,6 +174,11 @@ export class AppUi {
   /** Set only in preview mode: opens another day straight from a card. */
   private cardDayNav: ((day: number) => void) | null = null;
   private readonly finalePill: HTMLElement;
+  private readonly nightPill: HTMLElement;
+  private readonly lullabyPanel: HTMLElement;
+  private readonly lullabyTitle: HTMLElement;
+  private readonly lullabyRemaining: HTMLElement;
+  private readonly lullabyVolume: HTMLInputElement;
   private readonly muteButton: HTMLButtonElement;
   private readonly constellationButton: HTMLButtonElement;
   private readonly galleryButton: HTMLButtonElement;
@@ -177,6 +188,9 @@ export class AppUi {
   private readonly subtitleButton: HTMLElement;
 
   private readonly toastElement: HTMLElement;
+  private readonly shootingStar: HTMLButtonElement;
+  private readonly shootingStarText: HTMLElement;
+  private shootingStarTimerId: number | null = null;
   private readonly cardOverlay: HTMLElement;
   private readonly cardContainer: HTMLElement;
   private readonly galleryOverlay: HTMLElement;
@@ -217,6 +231,7 @@ export class AppUi {
             <div class="status-pills">
               <span class="pill pill-finale js-finale-pill" hidden>Heiligabend-Schneekugel</span>
               <span class="pill pill-preview js-preview-pill" hidden>Vorschau aktiv</span>
+              <span class="pill pill-night js-night-pill" hidden>🌙 Nachtlicht</span>
             </div>
           </div>
 
@@ -235,11 +250,37 @@ export class AppUi {
           <div class="hud-actions-bottom">
             <button type="button" class="btn btn-primary js-today-btn">Heutigen Stern öffnen</button>
             <button type="button" class="btn btn-secondary js-shake-btn">Schütteln</button>
+            <button type="button" class="icon-btn js-lullaby-btn" aria-label="Spieluhr mit Schlafliedern" title="Spieluhr">${ICON_MOON}</button>
           </div>
         </div>
       </div>
 
       <div class="toast js-toast" role="status" aria-live="polite"></div>
+
+      <div class="lullaby-panel js-lullaby-panel" hidden>
+        <p class="lullaby-kicker">${ICON_MOON} Spieluhr</p>
+        <p class="lullaby-title js-lullaby-title" aria-live="polite"></p>
+        <div class="lullaby-timer" role="group" aria-label="Ausschalten nach">
+          <button type="button" class="lullaby-chip" data-minutes="15">15 Min</button>
+          <button type="button" class="lullaby-chip" data-minutes="30">30 Min</button>
+          <button type="button" class="lullaby-chip" data-minutes="60">60 Min</button>
+        </div>
+        <p class="lullaby-remaining js-lullaby-remaining"></p>
+        <label class="lullaby-volume">
+          <span class="lullaby-volume-label">Leise</span>
+          <input type="range" class="js-lullaby-volume" min="0" max="100" step="1" aria-label="Lautstärke der Spieluhr" />
+          <span class="lullaby-volume-label">Laut</span>
+        </label>
+        <div class="lullaby-actions">
+          <button type="button" class="btn btn-secondary js-lullaby-next">Nächstes Lied</button>
+          <button type="button" class="btn btn-secondary js-lullaby-stop">Beenden</button>
+        </div>
+      </div>
+
+      <button type="button" class="shooting-star js-shooting-star" aria-live="polite" hidden>
+        <span class="shooting-star-trail" aria-hidden="true"></span>
+        <span class="shooting-star-text js-shooting-star-text"></span>
+      </button>
 
       <button type="button" class="wake-veil is-hidden js-wake-veil">
         <span class="wake-emblem">${JAR_EMBLEM}</span>
@@ -303,6 +344,28 @@ export class AppUi {
     this.progressPill = this.mustQuery<HTMLElement>(".js-progress-pill");
     this.previewPill = this.mustQuery<HTMLElement>(".js-preview-pill");
     this.finalePill = this.mustQuery<HTMLElement>(".js-finale-pill");
+    this.nightPill = this.mustQuery<HTMLElement>(".js-night-pill");
+    this.lullabyPanel = this.mustQuery<HTMLElement>(".js-lullaby-panel");
+    this.lullabyTitle = this.mustQuery<HTMLElement>(".js-lullaby-title");
+    this.lullabyRemaining = this.mustQuery<HTMLElement>(".js-lullaby-remaining");
+    this.lullabyVolume = this.mustQuery<HTMLInputElement>(".js-lullaby-volume");
+    this.lullabyVolume.addEventListener("input", () =>
+      this.handlers.onLullabyVolume(Number(this.lullabyVolume.value))
+    );
+    this.mustQuery<HTMLButtonElement>(".js-lullaby-btn").addEventListener("click", () =>
+      this.handlers.onStartLullaby()
+    );
+    this.mustQuery<HTMLButtonElement>(".js-lullaby-next").addEventListener("click", () =>
+      this.handlers.onNextLullaby()
+    );
+    this.mustQuery<HTMLButtonElement>(".js-lullaby-stop").addEventListener("click", () =>
+      this.handlers.onStopLullaby()
+    );
+    for (const chip of this.lullabyPanel.querySelectorAll<HTMLButtonElement>(".lullaby-chip")) {
+      chip.addEventListener("click", () =>
+        this.handlers.onLullabyTimer(Number(chip.dataset.minutes))
+      );
+    }
     this.muteButton = this.mustQuery<HTMLButtonElement>(".js-mute-btn");
     this.constellationButton = this.mustQuery<HTMLButtonElement>(
       ".js-constellation-btn"
@@ -314,6 +377,9 @@ export class AppUi {
     this.subtitleButton = this.mustQuery<HTMLElement>(".brand-subtitle");
 
     this.toastElement = this.mustQuery<HTMLElement>(".js-toast");
+    this.shootingStar = this.mustQuery<HTMLButtonElement>(".js-shooting-star");
+    this.shootingStarText = this.mustQuery<HTMLElement>(".js-shooting-star-text");
+    this.shootingStar.addEventListener("click", () => this.hideShootingStar());
     this.cardOverlay = this.mustQuery<HTMLElement>(".js-card-overlay");
     this.cardContainer = this.mustQuery<HTMLElement>(".js-card-container");
     this.galleryOverlay = this.mustQuery<HTMLElement>(".js-gallery-overlay");
@@ -519,8 +585,8 @@ export class AppUi {
         "Frohe Weihnachten! Schüttle das Glas für die goldene Schneekugel";
     } else {
       this.hintText.textContent = this.sensorsLive
-        ? "Kippe, drehe und schüttle dein iPhone – die Sterne folgen dir"
-        : "Ziehe durch das Glas, um die Sterne zu verwirbeln";
+        ? "Kippe und schüttle dein iPhone – oder wisch schnell nach oben für eine Sternschnuppe"
+        : "Ziehe durch das Glas – oder wisch schnell nach oben für eine Sternschnuppe";
     }
   }
 
@@ -553,6 +619,63 @@ export class AppUi {
       !this.cardOverlay.classList.contains("is-hidden") ||
       !this.galleryOverlay.classList.contains("is-hidden")
     );
+  }
+
+  /** Lets a shooting star fly out of the jar and shows its line until she taps it away. */
+  public showShootingStar(message: string): void {
+    this.shootingStarText.textContent = message;
+    this.shootingStar.hidden = false;
+    this.shootingStar.classList.remove("is-flying");
+    // Reading the layout restarts the CSS animation for back-to-back stars.
+    void this.shootingStar.offsetWidth;
+    this.shootingStar.classList.add("is-flying");
+    if (this.shootingStarTimerId !== null) {
+      window.clearTimeout(this.shootingStarTimerId);
+    }
+    this.shootingStarTimerId = window.setTimeout(() => this.hideShootingStar(), 9000);
+  }
+
+  public hideShootingStar(): void {
+    this.shootingStar.classList.remove("is-flying");
+    this.shootingStar.hidden = true;
+    if (this.shootingStarTimerId !== null) {
+      window.clearTimeout(this.shootingStarTimerId);
+      this.shootingStarTimerId = null;
+    }
+  }
+
+  /** Shows or hides the music box controls (the rest of the HUD fades away). */
+  public setLullabyActive(active: boolean): void {
+    document.documentElement.classList.toggle("is-lullaby", active);
+    this.lullabyPanel.hidden = !active;
+    if (active) {
+      this.hideShootingStar();
+    }
+  }
+
+  public setLullabyVolume(percent: number): void {
+    this.lullabyVolume.value = String(percent);
+  }
+
+  public setLullabyTitle(title: string): void {
+    this.lullabyTitle.textContent = title;
+  }
+
+  /** Marks the chosen sleep timer and shows the time left, e.g. "Aus in 29 Min". */
+  public setLullabyTimer(minutes: number, remainingMinutes: number): void {
+    for (const chip of this.lullabyPanel.querySelectorAll<HTMLButtonElement>(".lullaby-chip")) {
+      const selected = Number(chip.dataset.minutes) === minutes;
+      chip.classList.toggle("is-active", selected);
+      chip.setAttribute("aria-pressed", String(selected));
+    }
+    this.lullabyRemaining.textContent =
+      remainingMinutes <= 1 ? "Geht gleich leise aus" : `Geht in ${remainingMinutes} Min leise aus`;
+  }
+
+  /** Night light: dims the page and the HUD between 22 and 6 o'clock. */
+  public setNightMode(night: boolean): void {
+    document.documentElement.classList.toggle("is-night", night);
+    this.nightPill.hidden = !night;
   }
 
   public showToast(message: string): void {

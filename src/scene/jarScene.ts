@@ -34,6 +34,17 @@ const JAR_FIT_HALF_WIDTH = 2.1;
 const JAR_FIT_HALF_HEIGHT = 3.2;
 /** Radius of the invisible tap target around each star. */
 const STAR_HIT_RADIUS = 0.42;
+/** Brightness by day and as a dimmed night light (22 to 6 o'clock). */
+const DAY_EXPOSURE = 1.15;
+const NIGHT_EXPOSURE = 0.42;
+/** Music box: the jar glows only faintly and the stars float almost weightless. */
+const LULLABY_EXPOSURE = 0.3;
+const LULLABY_GRAVITY_SCALE = 0.07;
+/** Seconds between the gentle lifts that keep a few stars drifting. */
+const LULLABY_LIFT_INTERVAL = 2.2;
+/** A quick upward swipe at least this long and this fast sends a shooting star. */
+const FLICK_MIN_DISTANCE_PX = 110;
+const FLICK_MAX_DURATION_MS = 600;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -318,6 +329,13 @@ export class JarScene {
   private lastPointerY = 0;
   private pointerMovedDistance = 0;
   private lastPointerTimeMs = 0;
+  private pointerStartTimeMs = 0;
+  /** Night mode dims the jar; the exposure eases towards this target. */
+  private targetExposure = DAY_EXPOSURE;
+  private nightMode = false;
+  private lullabyMode = false;
+  private gravityScale = 1;
+  private lullabyLiftTimer = 0;
 
   private rafId: number | null = null;
   private lastFrameTimeMs = 0;
@@ -327,6 +345,7 @@ export class JarScene {
   private readonly onStarTap: (day: number) => void;
   private readonly onCollision: (intensity: number, day: number) => void;
   private readonly onGlassKnock: () => void;
+  private readonly onFlickUp: () => void;
 
   constructor(options: {
     canvas: HTMLCanvasElement;
@@ -334,12 +353,15 @@ export class JarScene {
     onStarTap: (day: number) => void;
     onCollision: (intensity: number, day: number) => void;
     onGlassKnock: () => void;
+    /** A quick upward swipe over the jar (sends a shooting star). */
+    onFlickUp?: () => void;
   }) {
     this.canvas = options.canvas;
     this.physics = options.physics;
     this.onStarTap = options.onStarTap;
     this.onCollision = options.onCollision;
     this.onGlassKnock = options.onGlassKnock;
+    this.onFlickUp = options.onFlickUp ?? (() => undefined);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -350,7 +372,7 @@ export class JarScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = DAY_EXPOSURE;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 50);
@@ -633,6 +655,52 @@ export class JarScene {
     this.glassMaterial.uniforms.uGlowBoost.value = openedProgress;
   }
 
+  /** Dims the jar into a soft night light (or back to day). */
+  public setNightMode(night: boolean): void {
+    this.nightMode = night;
+    this.updateTargetExposure();
+  }
+
+  /** Music box mode: very dim jar, stars float slowly like in water. */
+  public setLullabyMode(active: boolean): void {
+    this.lullabyMode = active;
+    this.lullabyLiftTimer = 0;
+    this.updateTargetExposure();
+  }
+
+  private updateTargetExposure(): void {
+    this.targetExposure = this.lullabyMode
+      ? LULLABY_EXPOSURE
+      : this.nightMode
+        ? NIGHT_EXPOSURE
+        : DAY_EXPOSURE;
+  }
+
+  /** Lifts a few random stars now and then so the jar keeps drifting softly. */
+  private updateLullabyDrift(dt: number): void {
+    const targetScale = this.lullabyMode ? LULLABY_GRAVITY_SCALE : 1;
+    this.gravityScale += (targetScale - this.gravityScale) * Math.min(1, dt * 0.8);
+    if (!this.lullabyMode) {
+      return;
+    }
+    this.lullabyLiftTimer -= dt;
+    if (this.lullabyLiftTimer > 0) {
+      return;
+    }
+    this.lullabyLiftTimer = LULLABY_LIFT_INTERVAL;
+    // "Up" is against the real gravity, so the lift also works with the phone lying flat.
+    const up = this.toJarFrame(this.gravityDirection, -1);
+    for (let i = 0; i < 4; i++) {
+      const day = 1 + Math.floor(Math.random() * 24);
+      const lift = 0.9 + Math.random() * 0.7;
+      this.physics.nudgeBody(day, {
+        x: up.x * lift + (Math.random() - 0.5) * 0.5,
+        y: up.y * lift,
+        z: up.z * lift + (Math.random() - 0.5) * 0.5,
+      });
+    }
+  }
+
   /** Sets where "down" is in screen space (unit vector from the motion sensors). */
   public setGravityDirection(direction: Vec3): void {
     this.gravityDirection = direction;
@@ -709,6 +777,9 @@ export class JarScene {
       this.finaleMode ? 0.85 : 0
     );
 
+    this.renderer.toneMappingExposure +=
+      (this.targetExposure - this.renderer.toneMappingExposure) * Math.min(1, dt * 1.5);
+
     this.glassMaterial.uniforms.uTime.value = this.elapsedTime;
     this.particleMaterial.uniforms.uTime.value = this.elapsedTime;
     this.particleMaterial.uniforms.uSnowBoost.value = snowBoost;
@@ -741,7 +812,11 @@ export class JarScene {
     this.inverseJarQuat.copy(this.jarRoot.quaternion).invert();
 
     // Physics runs in the jar's own frame, so sensor input is rotated into it.
-    const localGravity = this.toJarFrame(this.gravityDirection, GRAVITY_STRENGTH);
+    this.updateLullabyDrift(dt);
+    const localGravity = this.toJarFrame(
+      this.gravityDirection,
+      GRAVITY_STRENGTH * this.gravityScale
+    );
     const localInertia = this.toJarFrame(
       this.linearAcceleration,
       -INERTIA_GAIN,
@@ -1012,6 +1087,7 @@ export class JarScene {
     this.lastPointerY = event.clientY;
     this.pointerMovedDistance = 0;
     this.lastPointerTimeMs = event.timeStamp;
+    this.pointerStartTimeMs = event.timeStamp;
   };
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
@@ -1049,10 +1125,19 @@ export class JarScene {
     }
     this.isPointerDown = false;
 
-    const totalMove = Math.hypot(
-      event.clientX - this.pointerStartX,
-      event.clientY - this.pointerStartY
-    );
+    const moveX = event.clientX - this.pointerStartX;
+    const moveY = event.clientY - this.pointerStartY;
+    const durationMs = event.timeStamp - this.pointerStartTimeMs;
+    if (
+      moveY < -FLICK_MIN_DISTANCE_PX &&
+      Math.abs(moveX) < Math.abs(moveY) * 0.7 &&
+      durationMs < FLICK_MAX_DURATION_MS
+    ) {
+      this.onFlickUp();
+      return;
+    }
+
+    const totalMove = Math.hypot(moveX, moveY);
     if (totalMove < 12 && this.pointerMovedDistance < 16) {
       this.pickStarAtClientPoint(event.clientX, event.clientY);
     }

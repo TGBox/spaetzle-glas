@@ -11,6 +11,10 @@ Eine für iPhone (iOS Safari / Homescreen-PWA) und Mac optimierte WebGL-PWA mit 
 - **Rubbel-Gutscheine:** Jeder Gutschein liegt unter einer Goldfolie, die sie mit dem Finger freirubbelt (ab etwa der Hälfte löst sich der Rest). Erst danach erscheinen Titel, Text, Code und „Einlösen“.
 - **Zwinkernde Sterne:** Sterne verpasster Tage zwinkern im Glas, und beim späten Öffnen begrüßt sie ein Satz aus `MISSED_DAY_NOTES`.
 - **Erinnerungsbuch als PDF:** Nach dem 24. Stern erscheint in „Unsere 24 Momente“ der Knopf „Alle Momente als PDF speichern“. Er öffnet den Druckdialog des Geräts (dort „Als PDF sichern“). Videos und Audios erscheinen im PDF nur als Hinweis.
+- **Sternschnuppe:** Schnell nach oben wischen lässt eine Sternschnuppe mit einem kurzen Satz aus dem Glas fliegen. Die Sätze stehen in `src/data/shootingStarLines.ts`; jeder kommt einmal, bevor sich einer wiederholt.
+- **Nachtlicht (22 bis 6 Uhr):** Das Glas dimmt sich, die Sternschnuppe zeigt nur die Nacht-Sätze (`NIGHT_LINES`), und beim Aufwecken grüßt ein Gute-Nacht-Stern. Testen mit `?preview=true&night=1` (oder `night=0`).
+- **Spieluhr (Mond-Knopf):** Das Glas wird ganz dunkel, die Sterne schweben langsam, und gemeinfreie Schlaflieder („Guten Abend, gut' Nacht“, „Stille Nacht“, „Morgen kommt der Weihnachtsmann“) laufen als Spieluhr in Schleife. Ausschalt-Timer 15/30/60 Min; danach blendet die Musik langsam aus und das Display darf wieder ausgehen. Noten in `src/audio/lullabies.ts`.
+- **Ruhige Glöckchen:** Bei starkem Schütteln spielt das Glas höchstens 4 leise Töne pro Sekunde (`src/audio/chimeLimiter.ts`), nachts zusätzlich leiser.
 - **Sternbild & Heiligabend-Finale:** Geöffnete Sterne verbinden sich mit goldenen Lichtfäden; ab dem 24. Türchen startet der Schneekugel-Modus.
 
 ## Sensor-Interaktion (iPhone)
