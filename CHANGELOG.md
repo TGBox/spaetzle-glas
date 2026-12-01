@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.5.5
+
+- 2026-12-01 (0c03925): fix: update stuttgart photo captions for the map entry
+
 ## SemVer v0.5.4
 
-- 2026-12-01 (fad21af): feat: update more photos for the map calender entry
+- 2026-12-01 (d256355): feat: update more photos for the map calender entry
 
 ## SemVer v0.5.3
 

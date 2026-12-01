@@ -246,7 +246,7 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
         date: "Februar 2025",
         note: "Valentinstag mit Hotel, indischem Essen und Falafel bei Mahmoud.",
         photos: [
-          "./photos/karte-stuttgart-1.jpg",
+          { url: "./photos/karte-stuttgart-1.jpg", caption: "Selbst wenn es draußen noch bitterkalt war, hast du mir immer mein Herz erwärmt. 💋" },
           "./photos/karte-stuttgart-2.jpg",
         ],
       },
