@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.5.3
+
+- 2026-12-01 (79484ca): fix: adjust more advent day entries
+
 ## SemVer v0.5.2
 
-- 2026-12-01 (9c643f9): fix: fix first calender star contents
+- 2026-12-01 (83b91a6): fix: fix first calender star contents
 
 ## SemVer v0.5.1
 
