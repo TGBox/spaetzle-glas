@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.5.4
+
+- 2026-12-01 (fad21af): feat: update more photos for the map calender entry
+
 ## SemVer v0.5.3
 
-- 2026-12-01 (79484ca): fix: adjust more advent day entries
+- 2026-12-01 (d32cb6c): fix: adjust more advent day entries
 
 ## SemVer v0.5.2
 
