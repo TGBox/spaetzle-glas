@@ -279,7 +279,7 @@ export class AppUi {
       </div>
 
       <button type="button" class="shooting-star js-shooting-star" aria-live="polite" hidden>
-        <span class="shooting-star-trail" aria-hidden="true"></span>
+        <span class="shooting-star-burst" aria-hidden="true"></span>
         <span class="shooting-star-text js-shooting-star-text"></span>
       </button>
 

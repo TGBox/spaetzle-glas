@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.5.0
+
+- 2026-12-01 (85721f3): feat: add shooting star animation that turns into the message on the screen, fix animation for the cork to be slower and smoother
+
 ## SemVer v0.4.2
 
-- 2026-12-01 (0d7c176): fix: update shooting star interaction to be linked with the cork in the jar to prevent camera angle changes while triggering shooting stars
+- 2026-12-01 (46c038d): fix: update shooting star interaction to be linked with the cork in the jar to prevent camera angle changes while triggering shooting stars
 
 ## SemVer v0.4.1
 

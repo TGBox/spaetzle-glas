@@ -276,9 +276,30 @@ export class SoundscapeController {
     );
   }
 
-  /**
-   * Plays a short, bright "tink" when knocking on the glass.
-   */
+  /** Soft hollow cork-unseat sound when opening the jar for a shooting star. */
+  public playCorkPop(night = false): void {
+    if (this.muted || !this.ctx || !this.masterGain) {
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.095);
+
+    const peak = night ? 0.08 : 0.14;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
   /** A soft rising glissando for a shooting star (quieter at night). */
   public playShootingStar(night = false): void {
     if (this.muted || !this.ctx || !this.masterGain) {

@@ -42,14 +42,66 @@ const LULLABY_EXPOSURE = 0.3;
 const LULLABY_GRAVITY_SCALE = 0.07;
 /** Seconds between the gentle lifts that keep a few stars drifting. */
 const LULLABY_LIFT_INTERVAL = 2.2;
-/** Cork resting Y position and pop/pull animation parameters. */
+/** Cork resting Y position and slow choreographed open/hold/close timings. */
 const CORK_REST_Y = 2.2;
-const CORK_POP_DURATION_S = 0.65;
-const CORK_MAX_LIFT = 0.56;
+const CORK_OPEN_DURATION_S = 0.65;
+const CORK_HOLD_DURATION_S = 0.85;
+const CORK_CLOSE_DURATION_S = 0.75;
+const CORK_TOTAL_DURATION_S =
+  CORK_OPEN_DURATION_S + CORK_HOLD_DURATION_S + CORK_CLOSE_DURATION_S;
+const CORK_OPEN_OFFSET_X = 0.72;
+const CORK_OPEN_LIFT_Y = 0.82;
+const CORK_OPEN_TILT_Z = -0.46;
+const CORK_OPEN_TILT_X = 0.16;
 const CORK_PULL_TRIGGER_PX = 28;
+/** 3D shooting star launch delay, curved flight duration, and arrival burst. */
+const SHOOTING_STAR_DELAY_S = 0.45;
+const SHOOTING_STAR_FLIGHT_S = 0.92;
+const SHOOTING_STAR_TRAIL_DECAY_S = 0.22;
+const SHOOTING_STAR_BURST_S = 0.65;
+const SHOOTING_STAR_VIEWPORT_Y = 0.26;
+const TRAIL_PARTICLE_COUNT = 24;
+const BURST_PARTICLE_COUNT = 18;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+function easeOutCubic(t: number): number {
+  const inv = 1 - clamp(t, 0, 1);
+  return 1 - inv * inv * inv;
+}
+
+function easeInOutCubic(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function smoothstep01(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+function evaluateCubicBezier(
+  p0: THREE.Vector3,
+  p1: THREE.Vector3,
+  p2: THREE.Vector3,
+  p3: THREE.Vector3,
+  t: number,
+  out: THREE.Vector3
+): THREE.Vector3 {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  const uuu = uu * u;
+  const ttt = tt * t;
+
+  out.set(0, 0, 0);
+  out.addScaledVector(p0, uuu);
+  out.addScaledVector(p1, 3 * uu * t);
+  out.addScaledVector(p2, 3 * u * tt);
+  out.addScaledVector(p3, ttt);
+  return out;
 }
 
 const GLASS_VERTEX_SHADER = /* glsl */ `
@@ -155,6 +207,64 @@ const PARTICLE_FRAGMENT_SHADER = /* glsl */ `
     gl_FragColor = vec4(color, glow * vAlpha);
   }
 `;
+
+const SPARKLE_VERTEX_SHADER = /* glsl */ `
+  attribute float aSize;
+  attribute float aAlpha;
+
+  uniform float uPixelRatio;
+  uniform float uGlobalAlpha;
+
+  varying float vAlpha;
+
+  void main() {
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    gl_PointSize = aSize * uPixelRatio * (185.0 / max(1.0, -mvPosition.z));
+    vAlpha = aAlpha * uGlobalAlpha;
+  }
+`;
+
+const SPARKLE_FRAGMENT_SHADER = /* glsl */ `
+  varying float vAlpha;
+
+  void main() {
+    vec2 centered = gl_PointCoord - vec2(0.5);
+    float dist = length(centered);
+    if (dist > 0.5) {
+      discard;
+    }
+
+    float core = smoothstep(0.32, 0.0, dist);
+    float halo = pow(smoothstep(0.5, 0.04, dist), 1.7);
+    vec3 color = mix(vec3(1.0, 0.8, 0.42), vec3(1.0, 0.99, 0.94), core);
+
+    gl_FragColor = vec4(color, (halo * 0.72 + core * 0.65) * vAlpha);
+  }
+`;
+
+function createGlowTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    const half = size / 2;
+    const grad = ctx.createRadialGradient(half, half, 2, half, half, half);
+    grad.addColorStop(0, "rgba(255, 255, 245, 1)");
+    grad.addColorStop(0.25, "rgba(255, 224, 138, 0.85)");
+    grad.addColorStop(0.6, "rgba(255, 192, 86, 0.25)");
+    grad.addColorStop(1, "rgba(255, 180, 72, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
 
 function createNumberBadgeTexture(
   day: number,
@@ -327,7 +437,9 @@ export class JarScene {
   private isPointerDown = false;
   private isDraggingCork = false;
   private corkPullProgress = 0;
-  private corkPopRemaining = 0;
+  private corkAnimActive = false;
+  private corkAnimElapsed = 0;
+  private corkStartLiftRatio = 0;
   private pointerStartX = 0;
   private pointerStartY = 0;
   private lastPointerX = 0;
@@ -336,6 +448,52 @@ export class JarScene {
   private lastPointerTimeMs = 0;
   private corkMesh: THREE.Mesh | null = null;
   private corkHitMesh: THREE.Mesh | null = null;
+
+  private shootingStarPending = false;
+  private shootingStarFlying = false;
+  private shootingStarFlightElapsed = 0;
+  private shootingStarBurstRemaining = 0;
+  private shootingStarCallbacks: {
+    onEmerge?: () => void;
+    onArrive?: () => void;
+  } = {};
+  private readonly starP0 = new THREE.Vector3();
+  private readonly starP1 = new THREE.Vector3();
+  private readonly starP2 = new THREE.Vector3();
+  private readonly starP3 = new THREE.Vector3();
+  private readonly starTemp = new THREE.Vector3();
+  private readonly shootingBurstOrigin = new THREE.Vector3();
+  private readonly shootingStarGroup = new THREE.Group();
+  private readonly shootingStarHead: THREE.Mesh;
+  private readonly shootingStarHeadMat: THREE.MeshBasicMaterial;
+  private readonly shootingStarHalo: THREE.Sprite;
+  private readonly shootingStarHaloMat: THREE.SpriteMaterial;
+  private readonly shootingStarGlowTexture: THREE.CanvasTexture;
+  private readonly shootingTrailPositions = new Float32Array(
+    TRAIL_PARTICLE_COUNT * 3
+  );
+  private readonly shootingTrailPosAttr = new THREE.BufferAttribute(
+    this.shootingTrailPositions,
+    3
+  );
+  private readonly shootingTrailAlphas = new Float32Array(TRAIL_PARTICLE_COUNT);
+  private readonly shootingTrailAlphaAttr = new THREE.BufferAttribute(
+    this.shootingTrailAlphas,
+    1
+  );
+  private readonly shootingTrailMat: THREE.ShaderMaterial;
+  private readonly shootingTrailPoints: THREE.Points;
+  private readonly shootingBurstPositions = new Float32Array(
+    BURST_PARTICLE_COUNT * 3
+  );
+  private readonly shootingBurstPosAttr = new THREE.BufferAttribute(
+    this.shootingBurstPositions,
+    3
+  );
+  private readonly shootingBurstDirections: THREE.Vector3[] = [];
+  private readonly shootingBurstSpeeds: number[] = [];
+  private readonly shootingBurstMat: THREE.ShaderMaterial;
+  private readonly shootingBurstPoints: THREE.Points;
   /** Night mode dims the jar; the exposure eases towards this target. */
   private targetExposure = DAY_EXPOSURE;
   private nightMode = false;
@@ -416,6 +574,105 @@ export class JarScene {
     this.jarRoot.add(this.constellationLines);
 
     this.particleMaterial = this.buildBokehParticles();
+
+    // 3D Shooting Star rig (rendered in world space above the jar).
+    const starHeadGeo = createOrigamiStarGeometry(1.0, 0.52, 0.4);
+    this.shootingStarHeadMat = new THREE.MeshBasicMaterial({
+      color: 0xfff0b2,
+      transparent: true,
+      opacity: 0.98,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.shootingStarHead = new THREE.Mesh(
+      starHeadGeo,
+      this.shootingStarHeadMat
+    );
+    this.shootingStarHead.scale.setScalar(0.2);
+    this.shootingStarHead.renderOrder = 26;
+
+    this.shootingStarGlowTexture = createGlowTexture();
+    this.shootingStarHaloMat = new THREE.SpriteMaterial({
+      map: this.shootingStarGlowTexture,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.shootingStarHalo = new THREE.Sprite(this.shootingStarHaloMat);
+    this.shootingStarHalo.scale.set(0.95, 0.95, 1);
+    this.shootingStarHalo.renderOrder = 25;
+
+    const trailSizes = new Float32Array(TRAIL_PARTICLE_COUNT);
+    for (let i = 0; i < TRAIL_PARTICLE_COUNT; i++) {
+      const frac = 1 - i / Math.max(1, TRAIL_PARTICLE_COUNT - 1);
+      trailSizes[i] = 0.22 + frac * 0.62;
+    }
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute("position", this.shootingTrailPosAttr);
+    trailGeo.setAttribute("aSize", new THREE.BufferAttribute(trailSizes, 1));
+    trailGeo.setAttribute("aAlpha", this.shootingTrailAlphaAttr);
+    this.shootingTrailMat = new THREE.ShaderMaterial({
+      vertexShader: SPARKLE_VERTEX_SHADER,
+      fragmentShader: SPARKLE_FRAGMENT_SHADER,
+      uniforms: {
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uGlobalAlpha: { value: 1 },
+      },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.shootingTrailPoints = new THREE.Points(trailGeo, this.shootingTrailMat);
+    this.shootingTrailPoints.frustumCulled = false;
+    this.shootingTrailPoints.renderOrder = 24;
+
+    const burstSizes = new Float32Array(BURST_PARTICLE_COUNT);
+    const burstAlphas = new Float32Array(BURST_PARTICLE_COUNT);
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < BURST_PARTICLE_COUNT; i++) {
+      const angle = i * goldenAngle;
+      const zTilt = ((i % 5) - 2) * 0.22;
+      const dir = new THREE.Vector3(
+        Math.cos(angle),
+        Math.sin(angle),
+        zTilt
+      ).normalize();
+      this.shootingBurstDirections.push(dir);
+      this.shootingBurstSpeeds.push(1.45 + (i % 4) * 0.45);
+      burstSizes[i] = 0.26 + (i % 3) * 0.16;
+      burstAlphas[i] = 0.95;
+    }
+    const burstGeo = new THREE.BufferGeometry();
+    burstGeo.setAttribute("position", this.shootingBurstPosAttr);
+    burstGeo.setAttribute("aSize", new THREE.BufferAttribute(burstSizes, 1));
+    burstGeo.setAttribute("aAlpha", new THREE.BufferAttribute(burstAlphas, 1));
+    this.shootingBurstMat = new THREE.ShaderMaterial({
+      vertexShader: SPARKLE_VERTEX_SHADER,
+      fragmentShader: SPARKLE_FRAGMENT_SHADER,
+      uniforms: {
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uGlobalAlpha: { value: 1 },
+      },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.shootingBurstPoints = new THREE.Points(burstGeo, this.shootingBurstMat);
+    this.shootingBurstPoints.frustumCulled = false;
+    this.shootingBurstPoints.renderOrder = 25;
+
+    this.shootingStarGroup.add(
+      this.shootingTrailPoints,
+      this.shootingBurstPoints,
+      this.shootingStarHalo,
+      this.shootingStarHead
+    );
+    this.shootingStarGroup.visible = false;
+    this.scene.add(this.shootingStarGroup);
 
     this.handleResize();
     this.bindEvents();
@@ -687,10 +944,41 @@ export class JarScene {
     this.updateTargetExposure();
   }
 
-  /** Plays a short cork-pop animation when a shooting star escapes the jar. */
-  public popCork(): void {
-    this.corkPopRemaining = CORK_POP_DURATION_S;
+  /**
+   * Opens the cork slowly, launches a 3D shooting star out of the open jar mouth
+   * toward the message card position, and closes the cork gently afterwards.
+   */
+  public launchShootingStar(
+    callbacks: { onEmerge?: () => void; onArrive?: () => void } = {}
+  ): void {
+    this.corkStartLiftRatio = this.corkPullProgress;
     this.corkPullProgress = 0;
+    this.corkAnimActive = true;
+    this.corkAnimElapsed = 0;
+
+    this.shootingStarCallbacks = callbacks;
+    this.shootingStarPending = true;
+    this.shootingStarFlying = false;
+    this.shootingStarFlightElapsed = 0;
+    this.shootingStarBurstRemaining = 0;
+    this.shootingStarGroup.visible = false;
+    this.shootingStarHead.visible = false;
+    this.shootingStarHalo.visible = false;
+    this.shootingTrailPoints.visible = false;
+    this.shootingBurstPoints.visible = false;
+  }
+
+  /** Cancels any pending or in-flight shooting star without snapping the cork. */
+  public cancelShootingStar(): void {
+    this.shootingStarPending = false;
+    this.shootingStarFlying = false;
+    this.shootingStarBurstRemaining = 0;
+    this.shootingStarCallbacks = {};
+    this.shootingStarGroup.visible = false;
+    this.shootingStarHead.visible = false;
+    this.shootingStarHalo.visible = false;
+    this.shootingTrailPoints.visible = false;
+    this.shootingBurstPoints.visible = false;
   }
 
   private updateTargetExposure(): void {
@@ -958,6 +1246,7 @@ export class JarScene {
     }
 
     this.updateConstellationLines();
+    this.updateShootingStar(dt);
   }
 
   /**
@@ -1099,10 +1388,10 @@ export class JarScene {
     this.camera.position.z = Math.max(distanceForWidth, distanceForHeight);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
-    this.particleMaterial.uniforms.uPixelRatio.value = Math.min(
-      window.devicePixelRatio || 1,
-      2
-    );
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this.particleMaterial.uniforms.uPixelRatio.value = pixelRatio;
+    this.shootingTrailMat.uniforms.uPixelRatio.value = pixelRatio;
+    this.shootingBurstMat.uniforms.uPixelRatio.value = pixelRatio;
   };
 
   private updateCorkAnimation(dt: number): void {
@@ -1110,23 +1399,224 @@ export class JarScene {
       return;
     }
 
-    if (this.corkPopRemaining > 0) {
-      this.corkPopRemaining = Math.max(0, this.corkPopRemaining - dt);
-      const t = 1 - this.corkPopRemaining / CORK_POP_DURATION_S;
-      const arc = Math.sin(t * Math.PI);
-      this.corkMesh.position.y = CORK_REST_Y + CORK_MAX_LIFT * arc;
-      this.corkMesh.rotation.z = 0.22 * arc;
-      this.corkMesh.rotation.x = -0.08 * arc;
+    if (this.corkAnimActive) {
+      this.corkAnimElapsed += dt;
+      const elapsed = this.corkAnimElapsed;
+
+      if (elapsed >= CORK_TOTAL_DURATION_S) {
+        this.corkAnimActive = false;
+        this.corkMesh.position.set(0, CORK_REST_Y, 0);
+        this.corkMesh.rotation.set(0, 0, 0);
+        return;
+      }
+
+      if (elapsed < CORK_OPEN_DURATION_S) {
+        const p = elapsed / CORK_OPEN_DURATION_S;
+        const startY = CORK_REST_Y + this.corkStartLiftRatio * 0.48;
+        // Phase 1a: lift vertically out of the glass rim first, then swing/tilt aside.
+        const liftT = easeOutCubic(p / 0.55);
+        const swingT = easeInOutCubic((p - 0.28) / 0.72);
+        const wiggle = Math.sin(p * Math.PI * 3) * (1 - p) * 0.04;
+
+        this.corkMesh.position.x = CORK_OPEN_OFFSET_X * swingT;
+        this.corkMesh.position.y =
+          startY + (CORK_REST_Y + CORK_OPEN_LIFT_Y - startY) * liftT;
+        this.corkMesh.rotation.z = CORK_OPEN_TILT_Z * swingT + wiggle;
+        this.corkMesh.rotation.x = CORK_OPEN_TILT_X * swingT;
+        return;
+      }
+
+      if (elapsed < CORK_OPEN_DURATION_S + CORK_HOLD_DURATION_S) {
+        const holdT =
+          (elapsed - CORK_OPEN_DURATION_S) / CORK_HOLD_DURATION_S;
+        const floatY = Math.sin(holdT * Math.PI) * 0.045;
+        this.corkMesh.position.set(
+          CORK_OPEN_OFFSET_X,
+          CORK_REST_Y + CORK_OPEN_LIFT_Y + floatY,
+          0
+        );
+        this.corkMesh.rotation.set(CORK_OPEN_TILT_X, 0, CORK_OPEN_TILT_Z);
+        return;
+      }
+
+      // Phase 3: swing back over the neck, then settle gently down into the rim.
+      const closeP =
+        (elapsed - CORK_OPEN_DURATION_S - CORK_HOLD_DURATION_S) /
+        CORK_CLOSE_DURATION_S;
+      const returnSwing = 1 - easeInOutCubic(closeP / 0.65);
+      const seatT = easeInOutCubic((closeP - 0.35) / 0.65);
+
+      this.corkMesh.position.x = CORK_OPEN_OFFSET_X * returnSwing;
+      this.corkMesh.position.y =
+        CORK_REST_Y + CORK_OPEN_LIFT_Y * (1 - seatT);
+      this.corkMesh.rotation.z = CORK_OPEN_TILT_Z * returnSwing;
+      this.corkMesh.rotation.x = CORK_OPEN_TILT_X * returnSwing;
       return;
     }
 
-    const targetY = CORK_REST_Y + this.corkPullProgress * CORK_MAX_LIFT;
-    const targetRotZ = this.corkPullProgress * 0.22;
-    const targetRotX = -this.corkPullProgress * 0.08;
-    const ease = Math.min(1, dt * 14);
+    const targetY = CORK_REST_Y + this.corkPullProgress * 0.48;
+    const targetRotZ = -this.corkPullProgress * 0.14;
+    const targetRotX = this.corkPullProgress * 0.06;
+    const ease = Math.min(1, dt * 12);
+    this.corkMesh.position.x += (0 - this.corkMesh.position.x) * ease;
     this.corkMesh.position.y += (targetY - this.corkMesh.position.y) * ease;
     this.corkMesh.rotation.z += (targetRotZ - this.corkMesh.rotation.z) * ease;
     this.corkMesh.rotation.x += (targetRotX - this.corkMesh.rotation.x) * ease;
+  }
+
+  private computeShootingStarPath(): void {
+    this.camera.updateMatrixWorld();
+    this.starP0.set(0, 0.55, 0).applyMatrix4(this.jarRoot.matrixWorld);
+    this.starP1.set(0, 2.7, 0.25).applyMatrix4(this.jarRoot.matrixWorld);
+
+    // Project viewport center (50%, 26%) onto the front world plane z = 1.6.
+    this.starTemp.set(0, 1 - 2 * SHOOTING_STAR_VIEWPORT_Y, 0.5);
+    this.starTemp.unproject(this.camera);
+    this.starTemp.sub(this.camera.position).normalize();
+    const dist = (1.6 - this.camera.position.z) / this.starTemp.z;
+    this.starP3.copy(this.camera.position).addScaledVector(this.starTemp, dist);
+
+    // Graceful curved comet arc peaking slightly left/above before sweeping into P3.
+    this.starP2.set(
+      this.starP3.x - 0.85,
+      this.starP3.y + 0.34,
+      this.starP3.z + 0.35
+    );
+  }
+
+  private updateShootingStar(dt: number): void {
+    if (
+      this.shootingStarPending &&
+      this.corkAnimActive &&
+      this.corkAnimElapsed >= SHOOTING_STAR_DELAY_S
+    ) {
+      this.shootingStarPending = false;
+      this.shootingStarFlying = true;
+      this.shootingStarFlightElapsed = 0;
+      this.computeShootingStarPath();
+
+      this.shootingStarGroup.visible = true;
+      this.shootingStarHead.visible = true;
+      this.shootingStarHalo.visible = true;
+      this.shootingTrailPoints.visible = true;
+      this.shootingTrailMat.uniforms.uGlobalAlpha.value = 1;
+      this.shootingStarCallbacks.onEmerge?.();
+    }
+
+    if (this.shootingStarFlying) {
+      this.shootingStarFlightElapsed += dt;
+      const rawT = this.shootingStarFlightElapsed / SHOOTING_STAR_FLIGHT_S;
+
+      if (rawT < 1) {
+        const easedT = smoothstep01(rawT);
+        evaluateCubicBezier(
+          this.starP0,
+          this.starP1,
+          this.starP2,
+          this.starP3,
+          easedT,
+          this.starTemp
+        );
+        this.shootingStarHead.position.copy(this.starTemp);
+        this.shootingStarHead.rotation.z += dt * 4.8;
+        this.shootingStarHead.rotation.y += dt * 3.4;
+        const headScale = 0.2 * (1 + Math.pow(easedT, 2) * 0.45);
+        this.shootingStarHead.scale.setScalar(headScale);
+
+        this.shootingStarHalo.position.copy(this.starTemp);
+        const haloScale = 0.95 * (1 + Math.pow(easedT, 2) * 0.65);
+        this.shootingStarHalo.scale.set(haloScale, haloScale, 1);
+      } else {
+        if (this.shootingStarHead.visible) {
+          this.shootingStarHead.visible = false;
+          this.shootingStarHalo.visible = false;
+          this.shootingBurstOrigin.copy(this.starP3);
+          this.shootingStarBurstRemaining = SHOOTING_STAR_BURST_S;
+          this.shootingBurstPoints.visible = true;
+          this.shootingBurstMat.uniforms.uGlobalAlpha.value = 1;
+
+          const onArrive = this.shootingStarCallbacks.onArrive;
+          this.shootingStarCallbacks.onArrive = undefined;
+          onArrive?.();
+        }
+        const decayProgress = clamp(
+          (rawT - 1) / (SHOOTING_STAR_TRAIL_DECAY_S / SHOOTING_STAR_FLIGHT_S),
+          0,
+          1
+        );
+        this.shootingTrailMat.uniforms.uGlobalAlpha.value = 1 - decayProgress;
+      }
+
+      for (let i = 0; i < TRAIL_PARTICLE_COUNT; i++) {
+        const frac = i / Math.max(1, TRAIL_PARTICLE_COUNT - 1);
+        const sampleRaw = clamp(rawT - frac * 0.34, 0, 1);
+        const sampleEased = smoothstep01(sampleRaw);
+        evaluateCubicBezier(
+          this.starP0,
+          this.starP1,
+          this.starP2,
+          this.starP3,
+          sampleEased,
+          this.starTemp
+        );
+
+        const jitter = frac * 0.032;
+        const phase = this.elapsedTime * 9 + i * 1.9;
+        this.shootingTrailPositions[i * 3] =
+          this.starTemp.x + Math.cos(phase) * jitter;
+        this.shootingTrailPositions[i * 3 + 1] =
+          this.starTemp.y + Math.sin(phase * 1.3) * jitter;
+        this.shootingTrailPositions[i * 3 + 2] = this.starTemp.z;
+        this.shootingTrailAlphas[i] =
+          sampleRaw <= 0 ? 0 : Math.pow(1 - frac, 1.35) * 0.95;
+      }
+      this.shootingTrailPosAttr.needsUpdate = true;
+      this.shootingTrailAlphaAttr.needsUpdate = true;
+
+      if (
+        this.shootingStarFlightElapsed >=
+        SHOOTING_STAR_FLIGHT_S + SHOOTING_STAR_TRAIL_DECAY_S
+      ) {
+        this.shootingStarFlying = false;
+        this.shootingTrailPoints.visible = false;
+      }
+    }
+
+    if (this.shootingStarBurstRemaining > 0) {
+      this.shootingStarBurstRemaining = Math.max(
+        0,
+        this.shootingStarBurstRemaining - dt
+      );
+      const burstElapsed =
+        SHOOTING_STAR_BURST_S - this.shootingStarBurstRemaining;
+      const burstProgress = burstElapsed / SHOOTING_STAR_BURST_S;
+
+      for (let i = 0; i < BURST_PARTICLE_COUNT; i++) {
+        const dir = this.shootingBurstDirections[i];
+        const speed = this.shootingBurstSpeeds[i];
+        this.shootingBurstPositions[i * 3] =
+          this.shootingBurstOrigin.x + dir.x * speed * burstElapsed;
+        this.shootingBurstPositions[i * 3 + 1] =
+          this.shootingBurstOrigin.y +
+          dir.y * speed * burstElapsed -
+          0.55 * burstElapsed * burstElapsed;
+        this.shootingBurstPositions[i * 3 + 2] =
+          this.shootingBurstOrigin.z + dir.z * speed * burstElapsed;
+      }
+      this.shootingBurstPosAttr.needsUpdate = true;
+      this.shootingBurstMat.uniforms.uGlobalAlpha.value = Math.pow(
+        1 - burstProgress,
+        1.5
+      );
+
+      if (this.shootingStarBurstRemaining === 0) {
+        this.shootingBurstPoints.visible = false;
+      }
+    }
+
+    if (!this.shootingStarFlying && this.shootingStarBurstRemaining === 0) {
+      this.shootingStarGroup.visible = false;
+    }
   }
 
   private isPointOnCork(clientX: number, clientY: number): boolean {
@@ -1288,6 +1778,14 @@ export class JarScene {
       texture.dispose();
     }
     this.winkTexture.dispose();
+    this.shootingStarGlowTexture.dispose();
+    this.shootingStarHead.geometry.dispose();
+    this.shootingStarHeadMat.dispose();
+    this.shootingStarHaloMat.dispose();
+    this.shootingTrailPoints.geometry.dispose();
+    this.shootingTrailMat.dispose();
+    this.shootingBurstPoints.geometry.dispose();
+    this.shootingBurstMat.dispose();
     this.badgeCache.clear();
     this.renderer.dispose();
   }

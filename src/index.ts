@@ -205,6 +205,8 @@ function bootstrap(): void {
     const wasAlreadyOpened = appState.openedDays.includes(day);
     appState = markDayOpened(appState, day);
     setTodayCharge(0);
+    jarScene?.cancelShootingStar();
+    ui.hideShootingStar();
     soundscape.playStarOpen(day);
     syncAllViews();
     // A star opened after its day greets her with a wink (not while previewing).
@@ -249,11 +251,32 @@ function bootstrap(): void {
     if (line === null) {
       return;
     }
-    void soundscape.unlock().then(() => soundscape.playShootingStar(nightMode));
+    ui.hideShootingStar();
+    void soundscape.unlock().then(() => soundscape.playCorkPop(nightMode));
     haptics.tick();
-    jarScene?.popCork();
-    jarScene?.registerShakeBurst(0.4);
-    ui.showShootingStar(line);
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || !jarScene) {
+      void soundscape.unlock().then(() => soundscape.playShootingStar(nightMode));
+      ui.showShootingStar(line);
+      return;
+    }
+
+    jarScene.launchShootingStar({
+      onEmerge: () => {
+        void soundscape
+          .unlock()
+          .then(() => soundscape.playShootingStar(nightMode));
+        jarScene?.registerShakeBurst(0.35);
+      },
+      onArrive: () => {
+        if (!ui.isOverlayOpen() && !lullabyActive) {
+          ui.showShootingStar(line);
+        }
+      },
+    });
   };
 
   /** Switches the dimmed night light on at 22 o'clock and off again at 6. */
@@ -372,6 +395,7 @@ function bootstrap(): void {
       syncAllViews();
     }
     setTodayCharge(0);
+    jarScene?.cancelShootingStar();
     ui.closeCardModal();
     jarScene?.setLullabyMode(true);
     ui.setLullabyActive(true);
