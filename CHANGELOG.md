@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.5.2
+
+- 2026-12-01 (9c643f9): fix: fix first calender star contents
+
 ## SemVer v0.5.1
 
-- 2026-12-01 (cc52cb8): fix: fix shooting star clipping through glass wall
+- 2026-12-01 (c2e7108): fix: fix shooting star clipping through glass wall
 
 ## SemVer v0.5.0
 

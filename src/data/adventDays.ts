@@ -42,7 +42,7 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
     subtitle: "Jubiläums-Auftakt",
     type: "letter",
     yearBadge: "5 Jahre • 01.12.2021",
-    message: "Mein liebes Spätzle,\n\nheute sind es fünf Jahre. 🥰 Fünf Jahre voller Nachrichten, Sprachnachrichten, Zugfahrten zwischen Ulm und Heidelberg und Abende, an denen wir uns einfach nicht von unseren Handys losreißen konnten. Und weil ich dir zu besonderen Anlässen ja meistens was dichte, fang ich auch heute so an:\n\nKurz vor Mitternacht hab ich dir damals geschrieben, dass ich mir jetzt ein Gesicht zu deinen Nachrichten vorstellen kann, aber dabei ist's nicht geblieben.\nDenn aus dem Gesicht wurde ein Lachen und aus dem Lachen ein Wir, und fünf Jahre später sitz ich immer noch hier und schreib dir. 😙\nAus ein paar Zeilen wurden lange Abende und aus den Abenden ganze Jahre, voller Lachen, Reden, Reisen und ab und zu auch mal ein paar graue Haare. 😄\nUnd auch wenn ich nicht weiß, was die nächsten Seiten unserer Geschichte erzählen, bin ich so froh, dass wir uns damals getraut haben, einander zu wählen.\n\nDieses Glas gehört die nächsten 24 Tage dir. In jedem Stern steckt ein kleines Stück von uns: Erinnerungen, Fotos, ein paar Rätsel und ein paar Zeilen von mir. Schüttel es, wenn du ein bisschen Funkeln brauchst, und hol dir jeden Tag einen neuen Stern raus. ;)",
+    message: "Mein liebes Spätzle,\n\nheute sind es fünf Jahre. 🥰 Fünf Jahre voller Freude, Liebe und Sehnsucht, mit vielen Zugfahrten zwischen Ulm und Heidelberg und Abenden, an denen wir uns einfach nicht von unseren Handys losreißen konnten. \n\nKurz vor Mitternacht hab ich dir damals geschrieben, dass ich mir jetzt ein Gesicht zu deinen Nachrichten vorstellen kann, aber dabei ist's nicht geblieben.\nDenn aus dem Gesicht wurde ein Lachen und aus dem Lachen ein Wir, und fünf Jahre später sitz ich immer noch hier und schreib dir. 😙\nAus ein paar Zeilen wurden lange Abende und aus den Abenden ganze Jahre, voller Lachen, Reden, Reisen und ab und zu auch mal ein paar graue Haare. 😄\nUnd auch wenn ich nicht weiß, was die nächsten Seiten unserer Geschichte erzählen, bin ich so froh, dass wir uns damals getraut haben, einander zu wählen.\n\nDieses Glas gehört die nächsten 24 Tage dir. In jedem Stern steckt ein kleines Stück von uns: Erinnerungen, Fotos, ein paar Rätsel und ein paar Zeilen von mir. Schüttel es, wenn du ein bisschen Funkeln brauchst, und hol dir jeden Tag einen neuen Stern raus. ;)",
   },
   {
     day: 2,
@@ -53,7 +53,7 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
     photoUrl: "./photos/tag-02.jpg",
     photoCaption: "Wo wir noch gar nicht wussten, wie schön alles wird",
     message:
-      "Weißt du noch, wie nervös und gleichzeitig selbstverständlich sich alles angefühlt hat? Ich schaue dieses Bild (und den Moment dahinter) bis heute mit genau demselben Grinsen an wie damals.",
+      "Weißt du noch, wie nervös und gleichzeitig selbstverständlich sich alles angefühlt hat? Wie wir zusammen auf dem Sofa saßen und Musik gemacht haben? Ich schaue mir dieses Bild (und den Moment dahinter) bis heute mit genau demselben Grinsen an wie damals.",
   },
   {
     day: 3,
