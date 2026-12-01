@@ -5,7 +5,7 @@ const ICON_SHARE = `<svg class="setup-glyph" viewBox="0 0 24 24" width="18" heig
 const ICON_MORE = `<span class="setup-glyph setup-glyph-text" aria-label="Mehr-Symbol">•••</span>`;
 const ICON_ADD = `<svg class="setup-glyph" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-label="Hinzufügen-Symbol"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>`;
 
-type SetupStep = "welcome" | "install" | "installed" | "permissions";
+type SetupStep = "greeting" | "welcome" | "install" | "installed" | "permissions";
 
 export interface SetupHandlers {
   /** Must start the motion prompt synchronously inside the tap. */
@@ -26,7 +26,7 @@ export class SetupWizard {
   private readonly handlers: SetupHandlers;
   private readonly onDone: () => void;
   private readonly steps: SetupStep[];
-  private current: SetupStep = "welcome";
+  private current: SetupStep = "greeting";
   private permission: MotionPermission | null = null;
   private requesting = false;
 
@@ -46,8 +46,8 @@ export class SetupWizard {
       this.context === "ios-other-browser" ||
       this.context === "mac-safari";
     this.steps = canInstall
-      ? ["welcome", "install", "permissions"]
-      : ["welcome", "permissions"];
+      ? ["greeting", "welcome", "install", "permissions"]
+      : ["greeting", "welcome", "permissions"];
 
     this.overlay = document.createElement("div");
     this.overlay.className = "overlay overlay-setup";
@@ -74,18 +74,38 @@ export class SetupWizard {
   }
 
   private renderDots(): string {
-    const position = this.steps.indexOf(this.current === "installed" ? "install" : this.current);
-    return `<div class="setup-dots" aria-hidden="true">${this.steps
+    // The anniversary letter stands on its own; the dots count only the setup steps.
+    const setupSteps: SetupStep[] = this.steps.filter((step) => step !== "greeting");
+    const position = setupSteps.indexOf(this.current === "installed" ? "install" : this.current);
+    return `<div class="setup-dots" aria-hidden="true">${setupSteps
       .map((_, idx) => `<span class="setup-dot${idx === position ? " is-active" : ""}"></span>`)
       .join("")}</div>`;
   }
 
   private render(): void {
     switch (this.current) {
+      case "greeting":
+        this.card.innerHTML = `
+          <div class="setup-icon" aria-hidden="true">💛</div>
+          <p class="lock-kicker">1. Dezember 2026 · 5 Jahre wir</p>
+          <h2 class="lock-title">Alles Liebe zu unserem Jahrestag, mein Spätzle</h2>
+          <div class="setup-letter">
+            <p>
+              Heute sind es fünf Jahre mit dir, und ich wünsche dir von Herzen alles Liebe zu unserem Jahrestag.
+            </p>
+            <p>
+              Dieses Glas ist mein Geschenk für dich: Bis Heiligabend wartet hier jeden Tag ein kleiner Stern
+              auf dich. So hast du in den nächsten Wochen jeden Tag etwas, auf das du dich freuen kannst.
+            </p>
+            <p class="setup-letter-sign">In Liebe ♥</p>
+          </div>
+          <button type="button" class="btn btn-primary setup-primary js-next">Mein Geschenk öffnen</button>`;
+        this.bind(".js-next", () => this.goTo("welcome"));
+        break;
       case "welcome":
         this.card.innerHTML = `
           ${this.renderDots()}
-          <div class="setup-icon" aria-hidden="true">💛</div>
+          <div class="setup-icon" aria-hidden="true">🌟</div>
           <p class="lock-kicker">Bevor es losgeht</p>
           <h2 class="lock-title">Hallo, mein Spätzle</h2>
           <p class="lock-subtitle">
@@ -93,7 +113,9 @@ export class SetupWizard {
             jedes Kippen spüren und leise klingen. Das dauert nur eine Minute.
           </p>
           <button type="button" class="btn btn-primary setup-primary js-next">Los geht's</button>`;
-        this.bind(".js-next", () => this.goTo(this.steps[1] ?? "permissions"));
+        this.bind(".js-next", () =>
+          this.goTo(this.steps[this.steps.indexOf("welcome") + 1] ?? "permissions")
+        );
         break;
       case "install":
         this.renderInstall();

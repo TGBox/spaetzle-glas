@@ -201,6 +201,30 @@
   font-weight: 700;
 }
 
+.setup-letter {
+  margin: 14px 0 20px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(252, 245, 232, 0.06);
+  border: 1px solid rgba(255, 224, 170, 0.18);
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  line-height: 1.6;
+  color: rgba(252, 245, 232, 0.92);
+  text-align: left;
+}
+
+.setup-letter p {
+  margin: 0 0 12px;
+}
+
+.setup-letter .setup-letter-sign {
+  margin: 0;
+  text-align: right;
+  font-style: italic;
+  color: var(--gold-soft);
+}
+
 /* Guided tour over the live jar */
 html.is-touring .hud-layer,
 html.is-touring .hud-layer * {
