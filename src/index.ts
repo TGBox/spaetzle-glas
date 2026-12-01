@@ -782,6 +782,18 @@ function bootstrap(): void {
     }
   });
 
+  // Coming back from the background (without a relaunch) shows no wake veil, so iOS
+  // would keep the audio silent. Her next tap anywhere brings the sound back.
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      if (appState.unlockedJar) {
+        void soundscape.unlock();
+      }
+    },
+    { passive: true }
+  );
+
   guidedTour = new GuidedTour(root);
 
   if (appState.unlockedJar) {

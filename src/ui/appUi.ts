@@ -413,6 +413,10 @@ export class AppUi {
         return;
       }
       this.lockError.textContent = "";
+      // Setting the value from script wipes WebKit's undo history for the field.
+      // Without this, iOS keeps the typed password as "undoable" and shows the
+      // "Eingeben widerrufen" dialog on every shake, even after the form is removed.
+      this.lockInput.value = "";
       this.lockInput.blur();
       // Not awaited before calling: the handler must start inside this user gesture
       // so iOS shows the motion sensor prompt.

@@ -111,7 +111,9 @@ export class SoundscapeController {
       this.masterGain.connect(this.ctx.destination);
     }
 
-    if (this.ctx.state === "suspended") {
+    // iOS also reports a non-standard "interrupted" state after the app was in the
+    // background or a call came in; that needs a resume just like "suspended".
+    if (this.ctx.state !== "running") {
       try {
         await this.ctx.resume();
       } catch {
