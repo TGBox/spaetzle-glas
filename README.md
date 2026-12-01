@@ -16,7 +16,7 @@ Eine für iPhone (iOS Safari / Homescreen-PWA) und Mac optimierte WebGL-PWA mit 
 - **Nachtlicht (22 bis 6 Uhr):** Das Glas dimmt sich, die Sternschnuppe zeigt nur die Nacht-Sätze (`NIGHT_LINES`), und beim Aufwecken grüßt ein Gute-Nacht-Stern. Testen mit `?preview=true&night=1` (oder `night=0`).
 - **Spieluhr (Mond-Knopf):** Das Glas wird ganz dunkel, die Sterne schweben langsam, und gemeinfreie Schlaflieder („Guten Abend, gut' Nacht“, „Stille Nacht“, „Morgen kommt der Weihnachtsmann“) laufen als Spieluhr in Schleife. Ausschalt-Timer 15/30/60 Min; danach blendet die Musik langsam aus und das Display darf wieder ausgehen. Noten in `src/audio/lullabies.ts`.
 - **Ruhige Glöckchen:** Bei starkem Schütteln spielt das Glas höchstens 4 leise Töne pro Sekunde (`src/audio/chimeLimiter.ts`), nachts zusätzlich leiser.
-- **Sternbild & Heiligabend-Finale:** Geöffnete Sterne verbinden sich mit goldenen Lichtfäden; ab dem 24. Türchen startet der Schneekugel-Modus.
+- **Sternbild & Heiligabend-Finale:** Geöffnete Sterne verbinden sich mit goldenen Lichtfäden; nach dem 24. Türchen grüßt das Glas mit „Frohe Weihnachten“.
 
 ## Sensor-Interaktion (iPhone)
 

@@ -297,7 +297,7 @@ export class GuidedTour {
   private readonly card: HTMLElement;
   private steps: readonly TourStep[] = [];
   private index = 0;
-  private getContext: () => TourContext = () => ({ sensorsLive: false, todayDay: null });
+  private getContext: () => TourContext = () => ({ sensorsLive: false, touch: true, todayDay: null });
   private onFinish: () => void = () => undefined;
   private frameId: number | null = null;
   private active = false;

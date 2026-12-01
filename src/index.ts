@@ -184,6 +184,8 @@ function bootstrap(): void {
     previewMode && readTourOverride(window.location.search)
   );
   let guidedTour: GuidedTour | null = null;
+  const environment = readEnvironment();
+  const touchDevice = isAppleTouchDevice(environment) || environment.maxTouchPoints > 0;
   const isTouring = (): boolean => guidedTour?.isActive() ?? false;
 
   const syncAllViews = (): void => {
@@ -265,7 +267,7 @@ function bootstrap(): void {
     ui.openCardModal(entry, appState, lateNote);
 
     if (!wasAlreadyOpened && day === 24) {
-      ui.showToast("Alle 24 Sterne erwacht — Schneekugel-Finale aktiv ❄️✨");
+      ui.showToast("Alle 24 Sterne sind erwacht ✨");
     }
   };
 
@@ -372,6 +374,7 @@ function bootstrap(): void {
       steps: TOUR_STEPS,
       getContext: () => ({
         sensorsLive: motionController?.hasLiveSensors() ?? false,
+        touch: touchDevice,
         todayDay: getUnopenedTodayDay(),
       }),
       onFinish: () => {
@@ -786,11 +789,10 @@ function bootstrap(): void {
     ui.showWakeVeil();
   } else {
     // First visit: home screen, permissions, then the password.
-    const environment = readEnvironment();
     new SetupWizard({
       root,
       context: detectInstallContext(environment),
-      touchDevice: isAppleTouchDevice(environment) || environment.maxTouchPoints > 0,
+      touchDevice,
       handlers: {
         onRequestPermissions: requestSetupPermissions,
         onTestSound: () => {

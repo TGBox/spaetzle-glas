@@ -82,13 +82,34 @@ describe("TourProgress", () => {
 });
 
 describe("TOUR_STEPS", () => {
+  const contexts = [
+    { sensorsLive: true, touch: true, todayDay: 1 },
+    { sensorsLive: false, touch: true, todayDay: null },
+    { sensorsLive: false, touch: false, todayDay: 3 },
+  ];
+
   it("has unique ids and text for iPhone and Mac", () => {
     const ids = TOUR_STEPS.map((step) => step.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const step of TOUR_STEPS) {
-      for (const sensorsLive of [true, false]) {
-        expect(step.body({ sensorsLive, todayDay: 1 }).length).toBeGreaterThan(20);
-        expect(step.body({ sensorsLive, todayDay: null }).length).toBeGreaterThan(20);
+      for (const context of contexts) {
+        expect(step.body(context).length).toBeGreaterThan(20);
+      }
+    }
+  });
+
+  it("says click on the Mac and tap on the iPhone", () => {
+    const mac = { sensorsLive: false, touch: false, todayDay: 3 };
+    for (const step of TOUR_STEPS) {
+      expect(step.body(mac)).not.toMatch(/\bTipp/);
+    }
+  });
+
+  it("promises neither the snow globe nor videos", () => {
+    for (const step of TOUR_STEPS) {
+      for (const context of contexts) {
+        const text = `${step.title} ${step.body(context)}`;
+        expect(text).not.toMatch(/Schneekugel|Video/i);
       }
     }
   });

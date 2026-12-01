@@ -231,7 +231,7 @@ export class AppUi {
               <span class="progress-count js-progress-pill">0 / 24</span>
             </div>
             <div class="status-pills">
-              <span class="pill pill-finale js-finale-pill" hidden>Heiligabend-Schneekugel</span>
+              <span class="pill pill-finale js-finale-pill" hidden>🎄 Heiligabend</span>
               <span class="pill pill-preview js-preview-pill" hidden>Vorschau aktiv</span>
               <span class="pill pill-night js-night-pill" hidden>🌙 Nachtlicht</span>
             </div>
@@ -584,7 +584,7 @@ export class AppUi {
         : `Tippe Stern ${unopenedTodayDay} an – oder schüttle das Glas, bis er erwacht`;
     } else if (finaleActive) {
       this.hintText.textContent =
-        "Frohe Weihnachten! Schüttle das Glas für die goldene Schneekugel";
+        "Frohe Weihnachten! Alle 24 Sterne sind wach ✨";
     } else {
       this.hintText.textContent = this.sensorsLive
         ? "Kippe und schüttle dein iPhone – oder tippe auf den Korken für eine Sternschnuppe"
