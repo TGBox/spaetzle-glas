@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.4.2
+
+- 2026-12-01 (0d7c176): fix: update shooting star interaction to be linked with the cork in the jar to prevent camera angle changes while triggering shooting stars
+
 ## SemVer v0.4.1
 
-- 2026-12-01 (865319c): fix: fix old cache data displaying false stars available
+- 2026-12-01 (9728fdf): fix: fix old cache data displaying false stars available
 
 ## SemVer v0.4.0
 

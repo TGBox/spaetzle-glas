@@ -586,8 +586,8 @@ export class AppUi {
         "Frohe Weihnachten! Schüttle das Glas für die goldene Schneekugel";
     } else {
       this.hintText.textContent = this.sensorsLive
-        ? "Kippe und schüttle dein iPhone – oder wisch schnell nach oben für eine Sternschnuppe"
-        : "Ziehe durch das Glas – oder wisch schnell nach oben für eine Sternschnuppe";
+        ? "Kippe und schüttle dein iPhone – oder tippe auf den Korken für eine Sternschnuppe"
+        : "Ziehe durch das Glas – oder tippe auf den Korken für eine Sternschnuppe";
     }
   }
 

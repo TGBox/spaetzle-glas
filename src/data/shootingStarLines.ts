@@ -1,5 +1,5 @@
 /**
- * Sätze für die Sternschnuppe (schnell nach oben wischen).
+ * Sätze für die Sternschnuppe (auf den Korken tippen oder ihn kurz hochziehen).
  * Nachts (NIGHT_START_HOUR bis NIGHT_END_HOUR) kommen nur die NIGHT_LINES, tagsüber nur die DAY_LINES.
  * Jeder Satz kommt einmal, bevor sich einer wiederholt.
  */

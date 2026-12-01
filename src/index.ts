@@ -238,7 +238,7 @@ function bootstrap(): void {
     }
   };
 
-  /** A quick upward swipe sends a shooting star with one of his lines out of the jar. */
+  /** Tapping or pulling up the cork sends a shooting star with one of his lines out of the jar. */
   const sendShootingStar = (): void => {
     if (!appState.unlockedJar || ui.isOverlayOpen() || lullabyActive) {
       return;
@@ -251,6 +251,7 @@ function bootstrap(): void {
     }
     void soundscape.unlock().then(() => soundscape.playShootingStar(nightMode));
     haptics.tick();
+    jarScene?.popCork();
     jarScene?.registerShakeBurst(0.4);
     ui.showShootingStar(line);
   };
@@ -279,7 +280,9 @@ function bootstrap(): void {
     }
     if (shootingStars.consumeHint()) {
       window.setTimeout(() => {
-        ui.showToast("Neu im Glas: Wisch schnell nach oben, dann fliegt eine Sternschnuppe heraus ✨");
+        ui.showToast(
+          "Neu im Glas: Tippe auf den Korken oder zieh ihn kurz hoch – dann fliegt eine Sternschnuppe heraus ✨"
+        );
       }, 3400);
     }
   };
@@ -630,7 +633,7 @@ function bootstrap(): void {
       soundscape.playGlassKnock();
       haptics.tick();
     },
-    onFlickUp: sendShootingStar,
+    onCorkPop: sendShootingStar,
   });
 
   syncNightMode();

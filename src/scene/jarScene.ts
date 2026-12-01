@@ -42,9 +42,11 @@ const LULLABY_EXPOSURE = 0.3;
 const LULLABY_GRAVITY_SCALE = 0.07;
 /** Seconds between the gentle lifts that keep a few stars drifting. */
 const LULLABY_LIFT_INTERVAL = 2.2;
-/** A quick upward swipe at least this long and this fast sends a shooting star. */
-const FLICK_MIN_DISTANCE_PX = 110;
-const FLICK_MAX_DURATION_MS = 600;
+/** Cork resting Y position and pop/pull animation parameters. */
+const CORK_REST_Y = 2.2;
+const CORK_POP_DURATION_S = 0.65;
+const CORK_MAX_LIFT = 0.56;
+const CORK_PULL_TRIGGER_PX = 28;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -323,13 +325,17 @@ export class JarScene {
   private targetOrbitPitch = 0.08;
 
   private isPointerDown = false;
+  private isDraggingCork = false;
+  private corkPullProgress = 0;
+  private corkPopRemaining = 0;
   private pointerStartX = 0;
   private pointerStartY = 0;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private pointerMovedDistance = 0;
   private lastPointerTimeMs = 0;
-  private pointerStartTimeMs = 0;
+  private corkMesh: THREE.Mesh | null = null;
+  private corkHitMesh: THREE.Mesh | null = null;
   /** Night mode dims the jar; the exposure eases towards this target. */
   private targetExposure = DAY_EXPOSURE;
   private nightMode = false;
@@ -345,7 +351,7 @@ export class JarScene {
   private readonly onStarTap: (day: number) => void;
   private readonly onCollision: (intensity: number, day: number) => void;
   private readonly onGlassKnock: () => void;
-  private readonly onFlickUp: () => void;
+  private readonly onCorkPop: () => void;
 
   constructor(options: {
     canvas: HTMLCanvasElement;
@@ -353,15 +359,15 @@ export class JarScene {
     onStarTap: (day: number) => void;
     onCollision: (intensity: number, day: number) => void;
     onGlassKnock: () => void;
-    /** A quick upward swipe over the jar (sends a shooting star). */
-    onFlickUp?: () => void;
+    /** Triggered when the user taps or pulls up the jar's cork stopper. */
+    onCorkPop?: () => void;
   }) {
     this.canvas = options.canvas;
     this.physics = options.physics;
     this.onStarTap = options.onStarTap;
     this.onCollision = options.onCollision;
     this.onGlassKnock = options.onGlassKnock;
-    this.onFlickUp = options.onFlickUp ?? (() => undefined);
+    this.onCorkPop = options.onCorkPop ?? (() => undefined);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -451,8 +457,21 @@ export class JarScene {
       metalness: 0.04,
     });
     const cork = new THREE.Mesh(corkGeo, corkMat);
-    cork.position.set(0, 2.2, 0);
+    cork.position.set(0, CORK_REST_Y, 0);
+    this.corkMesh = cork;
     this.jarRoot.add(cork);
+
+    // Generous invisible touch/click target around the cork stopper.
+    const corkHitGeo = new THREE.CylinderGeometry(1.36, 1.24, 0.85, 24);
+    const corkHitMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const corkHit = new THREE.Mesh(corkHitGeo, corkHitMat);
+    corkHit.position.set(0, 2.28, 0);
+    this.corkHitMesh = corkHit;
+    this.jarRoot.add(corkHit);
 
     // Golden anniversary ribbon collar around neck
     const collarGeo = new THREE.TorusGeometry(1.27, 0.055, 16, 48);
@@ -668,6 +687,12 @@ export class JarScene {
     this.updateTargetExposure();
   }
 
+  /** Plays a short cork-pop animation when a shooting star escapes the jar. */
+  public popCork(): void {
+    this.corkPopRemaining = CORK_POP_DURATION_S;
+    this.corkPullProgress = 0;
+  }
+
   private updateTargetExposure(): void {
     this.targetExposure = this.lullabyMode
       ? LULLABY_EXPOSURE
@@ -783,6 +808,7 @@ export class JarScene {
     this.glassMaterial.uniforms.uTime.value = this.elapsedTime;
     this.particleMaterial.uniforms.uTime.value = this.elapsedTime;
     this.particleMaterial.uniforms.uSnowBoost.value = snowBoost;
+    this.updateCorkAnimation(dt);
 
     // Smooth jar orbit interpolation.
     const previousOrbitYaw = this.orbitYaw;
@@ -1079,6 +1105,54 @@ export class JarScene {
     );
   };
 
+  private updateCorkAnimation(dt: number): void {
+    if (!this.corkMesh) {
+      return;
+    }
+
+    if (this.corkPopRemaining > 0) {
+      this.corkPopRemaining = Math.max(0, this.corkPopRemaining - dt);
+      const t = 1 - this.corkPopRemaining / CORK_POP_DURATION_S;
+      const arc = Math.sin(t * Math.PI);
+      this.corkMesh.position.y = CORK_REST_Y + CORK_MAX_LIFT * arc;
+      this.corkMesh.rotation.z = 0.22 * arc;
+      this.corkMesh.rotation.x = -0.08 * arc;
+      return;
+    }
+
+    const targetY = CORK_REST_Y + this.corkPullProgress * CORK_MAX_LIFT;
+    const targetRotZ = this.corkPullProgress * 0.22;
+    const targetRotX = -this.corkPullProgress * 0.08;
+    const ease = Math.min(1, dt * 14);
+    this.corkMesh.position.y += (targetY - this.corkMesh.position.y) * ease;
+    this.corkMesh.rotation.z += (targetRotZ - this.corkMesh.rotation.z) * ease;
+    this.corkMesh.rotation.x += (targetRotX - this.corkMesh.rotation.x) * ease;
+  }
+
+  private isPointOnCork(clientX: number, clientY: number): boolean {
+    if (!this.corkHitMesh || this.lullabyMode) {
+      return false;
+    }
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return false;
+    }
+
+    this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+    const corkHits = this.raycaster.intersectObject(this.corkHitMesh, false);
+    if (corkHits.length === 0) {
+      return false;
+    }
+    // Keep high-floating stars in front of the cork tappable.
+    const starHits = this.raycaster.intersectObjects(this.hitMeshes, false);
+    return (
+      starHits.length === 0 || corkHits[0].distance <= starHits[0].distance
+    );
+  }
+
   private readonly handlePointerDown = (event: PointerEvent): void => {
     this.isPointerDown = true;
     this.pointerStartX = event.clientX;
@@ -1087,7 +1161,8 @@ export class JarScene {
     this.lastPointerY = event.clientY;
     this.pointerMovedDistance = 0;
     this.lastPointerTimeMs = event.timeStamp;
-    this.pointerStartTimeMs = event.timeStamp;
+    this.corkPullProgress = 0;
+    this.isDraggingCork = this.isPointOnCork(event.clientX, event.clientY);
   };
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
@@ -1100,6 +1175,15 @@ export class JarScene {
     this.lastPointerX = event.clientX;
     this.lastPointerY = event.clientY;
     this.pointerMovedDistance += Math.hypot(dx, dy);
+
+    if (this.isDraggingCork) {
+      this.corkPullProgress = clamp(
+        (this.pointerStartY - event.clientY) / 110,
+        0,
+        1
+      );
+      return;
+    }
 
     this.targetOrbitYaw += dx * 0.0085;
     this.targetOrbitPitch = Math.max(
@@ -1127,18 +1211,25 @@ export class JarScene {
 
     const moveX = event.clientX - this.pointerStartX;
     const moveY = event.clientY - this.pointerStartY;
-    const durationMs = event.timeStamp - this.pointerStartTimeMs;
-    if (
-      moveY < -FLICK_MIN_DISTANCE_PX &&
-      Math.abs(moveX) < Math.abs(moveY) * 0.7 &&
-      durationMs < FLICK_MAX_DURATION_MS
-    ) {
-      this.onFlickUp();
+    const totalMove = Math.hypot(moveX, moveY);
+
+    if (this.isDraggingCork) {
+      this.isDraggingCork = false;
+      this.corkPullProgress = 0;
+      if (
+        event.type !== "pointercancel" &&
+        (totalMove < 14 || moveY < -CORK_PULL_TRIGGER_PX)
+      ) {
+        this.onCorkPop();
+      }
       return;
     }
 
-    const totalMove = Math.hypot(moveX, moveY);
-    if (totalMove < 12 && this.pointerMovedDistance < 16) {
+    if (
+      event.type !== "pointercancel" &&
+      totalMove < 12 &&
+      this.pointerMovedDistance < 16
+    ) {
       this.pickStarAtClientPoint(event.clientX, event.clientY);
     }
   };
