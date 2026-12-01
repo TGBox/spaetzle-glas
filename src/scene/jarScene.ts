@@ -49,18 +49,18 @@ const CORK_HOLD_DURATION_S = 0.85;
 const CORK_CLOSE_DURATION_S = 0.75;
 const CORK_TOTAL_DURATION_S =
   CORK_OPEN_DURATION_S + CORK_HOLD_DURATION_S + CORK_CLOSE_DURATION_S;
-const CORK_OPEN_OFFSET_X = 0.72;
-const CORK_OPEN_LIFT_Y = 0.82;
+const CORK_OPEN_OFFSET_X = 0.85;
+const CORK_OPEN_LIFT_Y = 0.96;
 const CORK_OPEN_TILT_Z = -0.46;
 const CORK_OPEN_TILT_X = 0.16;
 const CORK_PULL_TRIGGER_PX = 28;
 /** 3D shooting star launch delay, curved flight duration, and arrival burst. */
 const SHOOTING_STAR_DELAY_S = 0.45;
-const SHOOTING_STAR_FLIGHT_S = 0.92;
+const SHOOTING_STAR_FLIGHT_S = 1.05;
 const SHOOTING_STAR_TRAIL_DECAY_S = 0.22;
 const SHOOTING_STAR_BURST_S = 0.65;
 const SHOOTING_STAR_VIEWPORT_Y = 0.26;
-const TRAIL_PARTICLE_COUNT = 24;
+const TRAIL_PARTICLE_COUNT = 32;
 const BURST_PARTICLE_COUNT = 18;
 
 function clamp(value: number, min: number, max: number): number {
@@ -80,28 +80,6 @@ function easeInOutCubic(t: number): number {
 function smoothstep01(t: number): number {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);
-}
-
-function evaluateCubicBezier(
-  p0: THREE.Vector3,
-  p1: THREE.Vector3,
-  p2: THREE.Vector3,
-  p3: THREE.Vector3,
-  t: number,
-  out: THREE.Vector3
-): THREE.Vector3 {
-  const u = 1 - t;
-  const tt = t * t;
-  const uu = u * u;
-  const uuu = uu * u;
-  const ttt = tt * t;
-
-  out.set(0, 0, 0);
-  out.addScaledVector(p0, uuu);
-  out.addScaledVector(p1, 3 * uu * t);
-  out.addScaledVector(p2, 3 * u * tt);
-  out.addScaledVector(p3, ttt);
-  return out;
 }
 
 const GLASS_VERTEX_SHADER = /* glsl */ `
@@ -457,9 +435,7 @@ export class JarScene {
     onEmerge?: () => void;
     onArrive?: () => void;
   } = {};
-  private readonly starP0 = new THREE.Vector3();
-  private readonly starP1 = new THREE.Vector3();
-  private readonly starP2 = new THREE.Vector3();
+  private shootingStarCurve: THREE.CatmullRomCurve3 | null = null;
   private readonly starP3 = new THREE.Vector3();
   private readonly starTemp = new THREE.Vector3();
   private readonly shootingBurstOrigin = new THREE.Vector3();
@@ -588,7 +564,7 @@ export class JarScene {
       starHeadGeo,
       this.shootingStarHeadMat
     );
-    this.shootingStarHead.scale.setScalar(0.2);
+    this.shootingStarHead.scale.setScalar(0.26);
     this.shootingStarHead.renderOrder = 26;
 
     this.shootingStarGlowTexture = createGlowTexture();
@@ -601,13 +577,13 @@ export class JarScene {
       depthWrite: false,
     });
     this.shootingStarHalo = new THREE.Sprite(this.shootingStarHaloMat);
-    this.shootingStarHalo.scale.set(0.95, 0.95, 1);
+    this.shootingStarHalo.scale.set(1.25, 1.25, 1);
     this.shootingStarHalo.renderOrder = 25;
 
     const trailSizes = new Float32Array(TRAIL_PARTICLE_COUNT);
     for (let i = 0; i < TRAIL_PARTICLE_COUNT; i++) {
       const frac = 1 - i / Math.max(1, TRAIL_PARTICLE_COUNT - 1);
-      trailSizes[i] = 0.22 + frac * 0.62;
+      trailSizes[i] = 0.28 + frac * 0.72;
     }
     const trailGeo = new THREE.BufferGeometry();
     trailGeo.setAttribute("position", this.shootingTrailPosAttr);
@@ -973,6 +949,7 @@ export class JarScene {
     this.shootingStarPending = false;
     this.shootingStarFlying = false;
     this.shootingStarBurstRemaining = 0;
+    this.shootingStarCurve = null;
     this.shootingStarCallbacks = {};
     this.shootingStarGroup.visible = false;
     this.shootingStarHead.visible = false;
@@ -1466,21 +1443,38 @@ export class JarScene {
 
   private computeShootingStarPath(): void {
     this.camera.updateMatrixWorld();
-    this.starP0.set(0, 0.55, 0).applyMatrix4(this.jarRoot.matrixWorld);
-    this.starP1.set(0, 2.7, 0.25).applyMatrix4(this.jarRoot.matrixWorld);
+    this.jarRoot.updateMatrixWorld();
 
-    // Project viewport center (50%, 26%) onto the front world plane z = 1.6.
+    const w0 = new THREE.Vector3(0, 0.55, 0).applyMatrix4(
+      this.jarRoot.matrixWorld
+    );
+    const w1 = new THREE.Vector3(0, 2.22, 0).applyMatrix4(
+      this.jarRoot.matrixWorld
+    );
+
+    // Project viewport center (50%, 26%) onto the front world plane z = 1.9 (in front of jar).
     this.starTemp.set(0, 1 - 2 * SHOOTING_STAR_VIEWPORT_Y, 0.5);
     this.starTemp.unproject(this.camera);
     this.starTemp.sub(this.camera.position).normalize();
-    const dist = (1.6 - this.camera.position.z) / this.starTemp.z;
+    const dist = (1.9 - this.camera.position.z) / this.starTemp.z;
     this.starP3.copy(this.camera.position).addScaledVector(this.starTemp, dist);
 
-    // Graceful curved comet arc peaking slightly left/above before sweeping into P3.
-    this.starP2.set(
-      this.starP3.x - 0.85,
-      this.starP3.y + 0.34,
-      this.starP3.z + 0.35
+    // Soar straight out of the open mouth above the rim, then sweep over the front edge.
+    const w2 = new THREE.Vector3(
+      w1.x,
+      w1.y + 1.05,
+      Math.max(w1.z + 0.55, 0.85)
+    );
+    const w3 = new THREE.Vector3(
+      this.starP3.x + 0.72,
+      Math.max(w1.y + 0.58, this.starP3.y + 0.65),
+      1.88
+    );
+
+    this.shootingStarCurve = new THREE.CatmullRomCurve3(
+      [w0, w1, w2, w3, this.starP3.clone()],
+      false,
+      "centripetal"
     );
   }
 
@@ -1503,28 +1497,21 @@ export class JarScene {
       this.shootingStarCallbacks.onEmerge?.();
     }
 
-    if (this.shootingStarFlying) {
+    if (this.shootingStarFlying && this.shootingStarCurve) {
       this.shootingStarFlightElapsed += dt;
       const rawT = this.shootingStarFlightElapsed / SHOOTING_STAR_FLIGHT_S;
 
       if (rawT < 1) {
         const easedT = smoothstep01(rawT);
-        evaluateCubicBezier(
-          this.starP0,
-          this.starP1,
-          this.starP2,
-          this.starP3,
-          easedT,
-          this.starTemp
-        );
+        this.shootingStarCurve.getPoint(easedT, this.starTemp);
         this.shootingStarHead.position.copy(this.starTemp);
         this.shootingStarHead.rotation.z += dt * 4.8;
         this.shootingStarHead.rotation.y += dt * 3.4;
-        const headScale = 0.2 * (1 + Math.pow(easedT, 2) * 0.45);
+        const headScale = 0.26 + Math.pow(easedT, 2) * 0.1;
         this.shootingStarHead.scale.setScalar(headScale);
 
         this.shootingStarHalo.position.copy(this.starTemp);
-        const haloScale = 0.95 * (1 + Math.pow(easedT, 2) * 0.65);
+        const haloScale = 1.25 + Math.pow(easedT, 2) * 0.7;
         this.shootingStarHalo.scale.set(haloScale, haloScale, 1);
       } else {
         if (this.shootingStarHead.visible) {
@@ -1549,16 +1536,9 @@ export class JarScene {
 
       for (let i = 0; i < TRAIL_PARTICLE_COUNT; i++) {
         const frac = i / Math.max(1, TRAIL_PARTICLE_COUNT - 1);
-        const sampleRaw = clamp(rawT - frac * 0.34, 0, 1);
+        const sampleRaw = clamp(rawT - frac * 0.28, 0, 1);
         const sampleEased = smoothstep01(sampleRaw);
-        evaluateCubicBezier(
-          this.starP0,
-          this.starP1,
-          this.starP2,
-          this.starP3,
-          sampleEased,
-          this.starTemp
-        );
+        this.shootingStarCurve.getPoint(sampleEased, this.starTemp);
 
         const jitter = frac * 0.032;
         const phase = this.elapsedTime * 9 + i * 1.9;
@@ -1578,6 +1558,7 @@ export class JarScene {
         SHOOTING_STAR_FLIGHT_S + SHOOTING_STAR_TRAIL_DECAY_S
       ) {
         this.shootingStarFlying = false;
+        this.shootingStarCurve = null;
         this.shootingTrailPoints.visible = false;
       }
     }

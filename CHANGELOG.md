@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.5.1
+
+- 2026-12-01 (cc52cb8): fix: fix shooting star clipping through glass wall
+
 ## SemVer v0.5.0
 
-- 2026-12-01 (85721f3): feat: add shooting star animation that turns into the message on the screen, fix animation for the cork to be slower and smoother
+- 2026-12-01 (5f04452): feat: add shooting star animation that turns into the message on the screen, fix animation for the cork to be slower and smoother
 
 ## SemVer v0.4.2
 
