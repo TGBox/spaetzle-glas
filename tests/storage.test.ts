@@ -7,6 +7,7 @@ import {
   addBeeFoundWord,
   markQuizSolved,
   markVoucherScratched,
+  pruneFutureDays,
   redeemVoucherDay,
   setJarUnlockedState,
   setMutedState,
@@ -94,5 +95,44 @@ describe("storage persistence", () => {
 
   it("formats German redeem dates with leading zeros", () => {
     expect(formatGermanRedeemDate(new Date(2026, 11, 3))).toBe("03.12.2026");
+  });
+
+  it("prunes locked future days across all persisted progress fields and skips writing when clean", () => {
+    let writeCount = 0;
+    const base = createMockStorage();
+    const countingStorage: StorageLike = {
+      getItem: (key) => base.getItem(key),
+      setItem: (key, value) => {
+        writeCount += 1;
+        base.setItem(key, value);
+      },
+    };
+
+    const dirty = {
+      unlockedJar: true,
+      openedDays: [1, 2, 15, 24],
+      redeemedVouchers: { 1: "01.12.2026", 11: "11.12.2026" },
+      muted: false,
+      scratchedVouchers: [1, 7],
+      solvedQuizzes: [1, 6],
+      beeFoundWords: { 1: ["WORT"], 12: ["BUS"] },
+    };
+
+    const pruned = pruneFutureDays(dirty, (day) => day <= 1, countingStorage);
+    expect(pruned).toEqual({
+      unlockedJar: true,
+      openedDays: [1],
+      redeemedVouchers: { 1: "01.12.2026" },
+      muted: false,
+      scratchedVouchers: [1],
+      solvedQuizzes: [1],
+      beeFoundWords: { 1: ["WORT"] },
+    });
+    expect(writeCount).toBe(1);
+    expect(loadAppState(countingStorage)).toEqual(pruned);
+
+    const secondPass = pruneFutureDays(pruned, (day) => day <= 1, countingStorage);
+    expect(secondPass).toBe(pruned);
+    expect(writeCount).toBe(1);
   });
 });

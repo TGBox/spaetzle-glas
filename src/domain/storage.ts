@@ -284,9 +284,69 @@ export function setMutedState(
   return next;
 }
 
+/** Switches all loads and saves back to the real jar state. */
+export function useMainStorage(): void {
+  activeStorageKey = STORAGE_KEY;
+}
+
 /** Switches all loads and saves to the separate preview state (call before loading). */
 export function usePreviewStorage(): void {
   activeStorageKey = PREVIEW_STORAGE_KEY;
+}
+
+function filterRecordByUnlockedDay<T>(
+  record: Readonly<Record<number, T>>,
+  isUnlocked: (day: number) => boolean
+): { readonly next: Record<number, T>; readonly changed: boolean } {
+  const next: Record<number, T> = {};
+  let changed = false;
+  for (const [key, value] of Object.entries(record)) {
+    const day = Number(key);
+    if (isUnlocked(day)) {
+      next[day] = value;
+    } else {
+      changed = true;
+    }
+  }
+  return { next, changed };
+}
+
+/**
+ * Removes any persisted progress for days that are still locked (e.g., stale entries
+ * from earlier testing) and persists the cleaned state only if anything was removed.
+ */
+export function pruneFutureDays(
+  state: PersistedAppState,
+  isUnlocked: (day: number) => boolean,
+  storage: StorageLike = getDefaultStorage()
+): PersistedAppState {
+  const openedDays = state.openedDays.filter(isUnlocked);
+  const scratchedVouchers = state.scratchedVouchers.filter(isUnlocked);
+  const solvedQuizzes = state.solvedQuizzes.filter(isUnlocked);
+  const redeemed = filterRecordByUnlockedDay(state.redeemedVouchers, isUnlocked);
+  const bee = filterRecordByUnlockedDay(state.beeFoundWords, isUnlocked);
+
+  const unchanged =
+    openedDays.length === state.openedDays.length &&
+    scratchedVouchers.length === state.scratchedVouchers.length &&
+    solvedQuizzes.length === state.solvedQuizzes.length &&
+    !redeemed.changed &&
+    !bee.changed;
+
+  if (unchanged) {
+    return state;
+  }
+
+  const next: PersistedAppState = {
+    ...state,
+    openedDays,
+    scratchedVouchers,
+    solvedQuizzes,
+    redeemedVouchers: redeemed.next,
+    beeFoundWords: bee.next,
+  };
+  saveAppState(next, storage);
+  return next;
 }
 
 /** Starts the preview from scratch: jar open, no star opened, nothing scratched or solved. */

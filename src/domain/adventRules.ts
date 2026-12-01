@@ -117,6 +117,24 @@ export function getStarVisualState(
 }
 
 /**
+ * Returns the subset of `openedDays` that are actually unlocked at `now`
+ * (or all opened days when `previewAll` is enabled).
+ */
+export function getVisibleOpenedDays(
+  openedDays: readonly number[],
+  now: Date,
+  previewAll: boolean
+): Set<number> {
+  const visible = new Set<number>();
+  for (const day of openedDays) {
+    if (isDayUnlocked(day, now, previewAll)) {
+      visible.add(day);
+    }
+  }
+  return visible;
+}
+
+/**
  * Checks whether the Christmas Eve Snowglobe & Constellation Finale is active.
  */
 export function isFinaleUnlocked(

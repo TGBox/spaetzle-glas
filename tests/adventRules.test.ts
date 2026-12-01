@@ -4,6 +4,7 @@ import {
   getAdventDayByNumber,
   getMissedDayNote,
   getStarVisualState,
+  getVisibleOpenedDays,
   isJarPasswordValid,
   isDayMissed,
   isDayUnlocked,
@@ -108,5 +109,15 @@ describe("missed days", () => {
     const note = getMissedDayNote(4, dec10);
     expect(note).not.toBeNull();
     expect(note).not.toContain("{day}");
+  });
+});
+
+describe("getVisibleOpenedDays", () => {
+  it("excludes locked future days unless previewAll is enabled", () => {
+    const dec1 = new Date(2026, 11, 1, 15, 0, 0);
+    const allDays = Array.from({ length: 24 }, (_, idx) => idx + 1);
+
+    expect(Array.from(getVisibleOpenedDays(allDays, dec1, false))).toEqual([1]);
+    expect(getVisibleOpenedDays(allDays, dec1, true).size).toBe(24);
   });
 });

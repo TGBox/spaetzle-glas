@@ -2,6 +2,7 @@ import { ADVENT_DAYS } from "../data/adventDays";
 import {
   getActiveTodayDay,
   getStarVisualState,
+  getVisibleOpenedDays,
   isJarPasswordValid,
   isFinaleUnlocked,
 } from "../domain/adventRules";
@@ -492,7 +493,7 @@ export class AppUi {
     readonly constellationMode: boolean;
   }): void {
     const { state, now, previewAll, constellationMode } = options;
-    const openedSet = new Set<number>(state.openedDays);
+    const openedSet = getVisibleOpenedDays(state.openedDays, now, previewAll);
     const finaleActive = isFinaleUnlocked(openedSet, now, previewAll);
     const todayDay = getActiveTodayDay(now, openedSet, previewAll);
 
@@ -1386,7 +1387,7 @@ export class AppUi {
     now: Date,
     previewAll: boolean
   ): void {
-    const openedSet = new Set<number>(state.openedDays);
+    const openedSet = getVisibleOpenedDays(state.openedDays, now, previewAll);
     const finaleActive = isFinaleUnlocked(openedSet, now, previewAll);
     const exportHtml = finaleActive
       ? `

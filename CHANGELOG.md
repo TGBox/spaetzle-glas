@@ -1,8 +1,32 @@
 # Changelog
 
+## SemVer v0.4.1
+
+- 2026-12-01 (865319c): fix: fix old cache data displaying false stars available
+
+## SemVer v0.4.0
+
+- 2026-11-30 (70bd909): feat: Video fÃ¼r Tag 15 (Amsterdam, August 2025)
+- 2026-11-30 (b687aa7): feat: Sternschnuppe, Nachtlicht, Spieluhr und leisere GlÃ¶ckchen
+- 2026-11-27 (fa620ee): fix: update texts, poems and visualization
+- 2026-11-27 (4a8d506): fix: fix debug preview mode to allow for specific dates and states
+- 2026-11-27 (1083945): fix: fix images in map submenu
+- 2026-11-27 (0cdde24): fix: fix service worker cache retaining old cached states
+- 2026-11-27 (350e6a5): feat: update advent calendar
+- 2026-11-24 (bb1964f): fix: revert music change to use the randomized pentatonic notes
+- 2026-11-24 (41e6f13): feat: add new music file for replay function, change path file name to be more generic
+- 2026-11-24 (8653492): fix: fix deploy page step again
+- 2026-11-24 (d088b8a): fix: fix page deployment error on github
+- 2026-11-24 (7f53246): feat: update music feature to work like a music box - song file can be changed on demand
+- 2026-11-18 (9427d39): feat: add chat analysis of the full conversation log from whatsapp
+- 2026-11-18 (ab42f84): feat: add new features
+- 2026-11-16 (46c40e1): feat: second draft
+- 2026-11-16 (1427ff6): fix: bump semver
+
 ## SemVer v0.3.0
 
-- 2026-11-16 (622cf15): feat: add new deploy script for a github action
+- 2026-11-16 (95ee786): feat: add better physics
+- 2026-11-16 (39b75b4): feat: add new deploy script for a github action
 
 ## SemVer v0.2.1
 

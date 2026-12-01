@@ -5,6 +5,7 @@ import {
   getAdventDayByNumber,
   getMissedDayNote,
   getStarVisualState,
+  getVisibleOpenedDays,
   isDayMissed,
   isDayUnlocked,
   isFinaleUnlocked,
@@ -15,10 +16,12 @@ import {
   addBeeFoundWord,
   markQuizSolved,
   markVoucherScratched,
+  pruneFutureDays,
   redeemVoucherDay,
   setJarUnlockedState,
   setMutedState,
   resetPreviewState,
+  useMainStorage,
   usePreviewStorage,
 } from "./domain/storage";
 import { Haptics } from "./feedback/haptics";
@@ -98,6 +101,11 @@ function bootstrap(): void {
   let previewAll = previewMode && previewDay === null;
   const getNow = (): Date =>
     previewDay === null ? new Date() : simulatedDate(previewDay);
+  if (!previewMode) {
+    appState = pruneFutureDays(appState, (day) =>
+      isDayUnlocked(day, getNow(), false)
+    );
+  }
   let constellationMode = false;
   let todayCharge = 0;
   /** `?preview=true&night=1` (or `night=0`) forces the night light on or off for testing. */
@@ -136,7 +144,7 @@ function bootstrap(): void {
 
   const syncAllViews = (): void => {
     const now = getNow();
-    const openedSet = new Set<number>(appState.openedDays);
+    const openedSet = getVisibleOpenedDays(appState.openedDays, now, previewAll);
     const stateByDay = new Map<number, StarVisualState>();
     for (let day = 1; day <= 24; day++) {
       stateByDay.set(day, getStarVisualState(day, openedSet, now, previewAll));
@@ -510,6 +518,17 @@ function bootstrap(): void {
     },
     onTogglePreviewSecret: () => {
       previewAll = !previewAll;
+      if (!previewMode) {
+        if (previewAll) {
+          usePreviewStorage();
+          appState = loadAppState();
+        } else {
+          useMainStorage();
+          appState = pruneFutureDays(loadAppState(), (day) =>
+            isDayUnlocked(day, getNow(), false)
+          );
+        }
+      }
       syncAllViews();
       ui.showToast(
         previewAll
