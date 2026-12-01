@@ -51,6 +51,7 @@ export interface UiHandlers {
   readonly onStopLullaby: () => void;
   readonly onLullabyTimer: (minutes: number) => void;
   readonly onLullabyVolume: (percent: number) => void;
+  readonly onReplayTour: () => void;
 }
 
 const ICON_ATTRIBUTES =
@@ -605,6 +606,17 @@ export class AppUi {
     const clamped = Math.max(0, Math.min(1, progress));
     this.chargeMeter.hidden = clamped <= 0.01;
     this.chargeFill.style.transform = `scaleX(${clamped.toFixed(3)})`;
+  }
+
+  /**
+   * After the setup wizard: the motion prompt is already done, so the footnote about it
+   * goes away and the password field gets focus (still inside her tap, so iOS allows it).
+   */
+  public prepareLockAfterSetup(): void {
+    this.root.querySelector<HTMLElement>(".lock-footnote")?.remove();
+    if (this.lockOverlay.isConnected) {
+      this.lockInput.focus();
+    }
   }
 
   /** Shows the "tap to wake" veil on return visits (needed to re-enable sensors and audio). */
@@ -1438,6 +1450,7 @@ export class AppUi {
         <p class="gallery-subtitle">${openedSet.size} von 24 Sternen bereits geöffnet</p>
         <div class="gallery-grid">${tilesHtml}</div>
         ${exportHtml}
+        <button type="button" class="setup-link gallery-tour-link js-replay-tour">Anleitung noch einmal ansehen</button>
       </div>
     `;
 
@@ -1450,6 +1463,13 @@ export class AppUi {
         } else {
           this.showToast("Drucken wird hier nicht unterstützt. Öffne das Glas in Safari.");
         }
+      });
+
+    this.galleryContainer
+      .querySelector(".js-replay-tour")
+      ?.addEventListener("click", () => {
+        this.closeGalleryOverlay();
+        this.handlers.onReplayTour();
       });
 
     this.galleryContainer
