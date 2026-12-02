@@ -51,6 +51,7 @@ export interface UiHandlers {
   readonly onStopLullaby: () => void;
   readonly onLullabyTimer: (minutes: number) => void;
   readonly onLullabyVolume: (percent: number) => void;
+  readonly onReplayTour: () => void;
 }
 
 const ICON_ATTRIBUTES =
@@ -230,7 +231,7 @@ export class AppUi {
               <span class="progress-count js-progress-pill">0 / 24</span>
             </div>
             <div class="status-pills">
-              <span class="pill pill-finale js-finale-pill" hidden>Heiligabend-Schneekugel</span>
+              <span class="pill pill-finale js-finale-pill" hidden>🎄 Heiligabend</span>
               <span class="pill pill-preview js-preview-pill" hidden>Vorschau aktiv</span>
               <span class="pill pill-night js-night-pill" hidden>🌙 Nachtlicht</span>
             </div>
@@ -412,6 +413,10 @@ export class AppUi {
         return;
       }
       this.lockError.textContent = "";
+      // Setting the value from script wipes WebKit's undo history for the field.
+      // Without this, iOS keeps the typed password as "undoable" and shows the
+      // "Eingeben widerrufen" dialog on every shake, even after the form is removed.
+      this.lockInput.value = "";
       this.lockInput.blur();
       // Not awaited before calling: the handler must start inside this user gesture
       // so iOS shows the motion sensor prompt.
@@ -583,7 +588,7 @@ export class AppUi {
         : `Tippe Stern ${unopenedTodayDay} an – oder schüttle das Glas, bis er erwacht`;
     } else if (finaleActive) {
       this.hintText.textContent =
-        "Frohe Weihnachten! Schüttle das Glas für die goldene Schneekugel";
+        "Frohe Weihnachten! Alle 24 Sterne sind wach ✨";
     } else {
       this.hintText.textContent = this.sensorsLive
         ? "Kippe und schüttle dein iPhone – oder tippe auf den Korken für eine Sternschnuppe"
@@ -605,6 +610,17 @@ export class AppUi {
     const clamped = Math.max(0, Math.min(1, progress));
     this.chargeMeter.hidden = clamped <= 0.01;
     this.chargeFill.style.transform = `scaleX(${clamped.toFixed(3)})`;
+  }
+
+  /**
+   * After the setup wizard: the motion prompt is already done, so the footnote about it
+   * goes away and the password field gets focus (still inside her tap, so iOS allows it).
+   */
+  public prepareLockAfterSetup(): void {
+    this.root.querySelector<HTMLElement>(".lock-footnote")?.remove();
+    if (this.lockOverlay.isConnected) {
+      this.lockInput.focus();
+    }
   }
 
   /** Shows the "tap to wake" veil on return visits (needed to re-enable sensors and audio). */
@@ -1438,6 +1454,7 @@ export class AppUi {
         <p class="gallery-subtitle">${openedSet.size} von 24 Sternen bereits geöffnet</p>
         <div class="gallery-grid">${tilesHtml}</div>
         ${exportHtml}
+        <button type="button" class="setup-link gallery-tour-link js-replay-tour">Anleitung noch einmal ansehen</button>
       </div>
     `;
 
@@ -1450,6 +1467,13 @@ export class AppUi {
         } else {
           this.showToast("Drucken wird hier nicht unterstützt. Öffne das Glas in Safari.");
         }
+      });
+
+    this.galleryContainer
+      .querySelector(".js-replay-tour")
+      ?.addEventListener("click", () => {
+        this.closeGalleryOverlay();
+        this.handlers.onReplayTour();
       });
 
     this.galleryContainer

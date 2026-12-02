@@ -525,6 +525,6 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
     type: "voucher",
     yearBadge: "24. Dezember • Finale",
     voucherCode: "KURZURLAUB-24",
-    message: "Alle 24 Sterne leuchten jetzt. 🥳 Schüttel das Glas ruhig nochmal für den goldenen Schneekugelzauber.\n\nMein letzter Gutschein ist ein ganzes Wochenende nur für uns zwei, irgendwo, wo's uns beiden gefällt: vielleicht ein kleines Häuschen im Grünen wie in Kißlegg, vielleicht eine Stadt, in der wir noch nie waren. Einlösbar dann, wenn dein Kleines mal ein Wochenende gut ohne seine Mama auskommt. Ich warte da gern drauf. 😘\n\nDanke für fünf wunderschöne Jahre, für jede Nachricht, jede Umarmung und jeden Abend um zehn. Frohe Weihnachten, meine Liebe. Ich hab dich sooo sehr lieb. ♥️",
+    message: "Alle 24 Sterne leuchten jetzt. 🥳\n\nMein letzter Gutschein ist ein ganzes Wochenende nur für uns zwei, irgendwo, wo's uns beiden gefällt: vielleicht ein kleines Häuschen im Grünen wie in Kißlegg, vielleicht eine Stadt, in der wir noch nie waren. Einlösbar dann, wenn dein Kleines mal ein Wochenende gut ohne seine Mama auskommt. Ich warte da gern drauf. 😘\n\nDanke für fünf wunderschöne Jahre, für jede Nachricht, jede Umarmung und jeden Abend um zehn. Frohe Weihnachten, meine Liebe. Ich hab dich sooo sehr lieb. ♥️",
   },
 ];

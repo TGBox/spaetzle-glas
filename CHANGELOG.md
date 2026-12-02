@@ -1,11 +1,23 @@
 # Changelog
 
+## SemVer v1.0.2
+
+- 2026-12-02 (0789b60): fix: merge conflicts resolved
+
 ## SemVer v0.6.0
 
-- 2026-12-02 (5ddd6cc): feat: add new shooting star lines
+- 2026-12-02 (ccb6ce2): feat: add new shooting star lines
+
+## SemVer v1.0.0
+
+- 2026-12-01 (51b01cb): fix: fix correct pet name insertion, fix soundscape behaviour
+- 2026-12-01 (98c335a): fix: fix christmas sphere references
+- 2026-12-01 (255ffcc): fix: bump semver because this is the first official draft
 
 ## SemVer v0.5.5
 
+- 2026-12-01 (30c3bf3): fix: fix greeting screen not explaining the app concept in general
+- 2026-12-01 (bc125cf): feat: add new initial tutorial
 - 2026-12-01 (7f65dd0): fix: update stuttgart photo captions for the map entry
 
 ## SemVer v0.5.4

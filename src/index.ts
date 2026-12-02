@@ -1,4 +1,5 @@
 import "./styles/main.css";
+import "./styles/onboarding.css";
 import { SoundscapeController } from "./audio/soundscape";
 import {
   getActiveTodayDay,
@@ -45,6 +46,17 @@ import {
   readNightOverride,
   ShootingStarPicker,
 } from "./domain/shootingStars";
+import {
+  detectInstallContext,
+  isAppleTouchDevice,
+  type MotionPermission,
+  readEnvironment,
+  readTourOverride,
+  TourProgress,
+} from "./domain/onboarding";
+import type { StorageLike } from "./domain/storage";
+import { TOUR_STEPS } from "./data/tourSteps";
+import { GuidedTour, SetupWizard } from "./ui/onboardingUi";
 
 function registerServiceWorker(): void {
   if ("serviceWorker" in navigator) {
@@ -76,6 +88,31 @@ async function requestScreenWakeLock(): Promise<void> {
     screenWakeLock = (await navigator.wakeLock?.request("screen")) ?? null;
   } catch {
     // Unsupported or denied (e.g. low power mode); the jar works without it.
+  }
+}
+
+/** Resolves true as soon as `check` passes, or false after `timeoutMs`. */
+function waitForCondition(check: () => boolean, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const startedAt = Date.now();
+    const poll = (): void => {
+      if (check()) {
+        resolve(true);
+      } else if (Date.now() - startedAt >= timeoutMs) {
+        resolve(false);
+      } else {
+        window.setTimeout(poll, 100);
+      }
+    };
+    poll();
+  });
+}
+
+function readTourStorage(): StorageLike {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => undefined };
   }
 }
 
@@ -141,6 +178,15 @@ function bootstrap(): void {
 
   let jarScene: JarScene | null = null;
   let motionController: MotionController | null = null;
+  /** First-run guided tour (shown once after the password, replayable from the gallery). */
+  const tourProgress = new TourProgress(
+    readTourStorage(),
+    previewMode && readTourOverride(window.location.search)
+  );
+  let guidedTour: GuidedTour | null = null;
+  const environment = readEnvironment();
+  const touchDevice = isAppleTouchDevice(environment) || environment.maxTouchPoints > 0;
+  const isTouring = (): boolean => guidedTour?.isActive() ?? false;
 
   const syncAllViews = (): void => {
     const now = getNow();
@@ -186,6 +232,12 @@ function bootstrap(): void {
       // Little hands on the screen should not open cards during the music box.
       return;
     }
+    if (isTouring()) {
+      haptics.tick();
+      jarScene?.triggerLockedStarWiggle(day);
+      ui.showToast("Gleich darfst du – erst noch kurz die Anleitung ✨");
+      return;
+    }
     void soundscape.unlock();
     haptics.tick();
     const now = getNow();
@@ -215,7 +267,7 @@ function bootstrap(): void {
     ui.openCardModal(entry, appState, lateNote);
 
     if (!wasAlreadyOpened && day === 24) {
-      ui.showToast("Alle 24 Sterne erwacht — Schneekugel-Finale aktiv ❄️✨");
+      ui.showToast("Alle 24 Sterne sind erwacht ✨");
     }
   };
 
@@ -310,6 +362,60 @@ function bootstrap(): void {
     }
   };
 
+  /** Starts the guided tour over the jar; afterwards the usual greetings follow. */
+  const startTour = (): void => {
+    if (!guidedTour || guidedTour.isActive()) {
+      return;
+    }
+    setTodayCharge(0);
+    // The tour explains the cork itself, so the one-time cork toast is not needed.
+    shootingStars.consumeHint();
+    guidedTour.start({
+      steps: TOUR_STEPS,
+      getContext: () => ({
+        sensorsLive: motionController?.hasLiveSensors() ?? false,
+        touch: touchDevice,
+        todayDay: getUnopenedTodayDay(),
+      }),
+      onFinish: () => {
+        tourProgress.markDone();
+        greetAfterWake();
+      },
+    });
+  };
+
+  /** Afterwards the jar greets her as usual, or starts the tour on the very first visit. */
+  const afterWake = (motionGranted: boolean): void => {
+    if (!tourProgress.isDone()) {
+      startTour();
+    } else if (!motionGranted) {
+      ui.showToast(
+        "Ohne Bewegungssensoren: Ziehe durch das Glas oder tippe auf „Schütteln“"
+      );
+    } else {
+      greetAfterWake();
+    }
+  };
+
+  /** Setup wizard: asks for motion (inside her tap) and sound, then checks the sensors. */
+  const requestSetupPermissions = async (): Promise<MotionPermission> => {
+    const motionRequest =
+      motionController?.requestPermissionsFromUserGesture() ??
+      Promise.resolve(false);
+    const audioRequest = soundscape.unlock();
+    haptics.tick();
+    const [motionAllowed] = await Promise.all([motionRequest, audioRequest]);
+    soundscape.playStarOpen(1);
+    if (!motionAllowed) {
+      return "denied";
+    }
+    const live = await waitForCondition(
+      () => motionController?.hasLiveSensors() ?? false,
+      1500
+    );
+    return live ? "granted" : "unavailable";
+  };
+
   /**
    * Reacts to a shake from the sensors, the shake button, or the unlock flourish:
    * tumbles the stars and gradually wakes today's unopened star until it opens.
@@ -328,7 +434,7 @@ function bootstrap(): void {
     }
     jarScene?.registerShakeBurst(0.35 + strength * 0.5);
 
-    if (constellationMode || ui.isOverlayOpen() || lullabyActive) {
+    if (constellationMode || ui.isOverlayOpen() || lullabyActive || isTouring()) {
       return;
     }
     const unopenedToday = getUnopenedTodayDay();
@@ -427,14 +533,7 @@ function bootstrap(): void {
       syncAllViews();
       handleShake(0.9);
       void requestScreenWakeLock();
-
-      if (!motionGranted) {
-        ui.showToast(
-          "Ohne Bewegungssensoren: Ziehe durch das Glas oder tippe auf „Schütteln“"
-        );
-      } else {
-        greetAfterWake();
-      }
+      afterWake(motionGranted);
     },
     onWakeJar: () => {
       void motionController?.requestPermissionsFromUserGesture();
@@ -442,7 +541,7 @@ function bootstrap(): void {
       haptics.tick();
       handleShake(0.6);
       void requestScreenWakeLock();
-      greetAfterWake();
+      afterWake(true);
     },
     onSelectStar: handleSelectStar,
     onOpenTodayStar: () => {
@@ -522,6 +621,7 @@ function bootstrap(): void {
       soundscape.playLockedTap();
     },
     onStartLullaby: startLullaby,
+    onReplayTour: startTour,
     onNextLullaby: () => {
       haptics.tick();
       soundscape.nextLullaby();
@@ -682,9 +782,38 @@ function bootstrap(): void {
     }
   });
 
+  // Coming back from the background (without a relaunch) shows no wake veil, so iOS
+  // would keep the audio silent. Her next tap anywhere brings the sound back.
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      if (appState.unlockedJar) {
+        void soundscape.unlock();
+      }
+    },
+    { passive: true }
+  );
+
+  guidedTour = new GuidedTour(root);
+
   if (appState.unlockedJar) {
     // Sensors and audio need a fresh tap after every app launch on iOS.
     ui.showWakeVeil();
+  } else {
+    // First visit: home screen, permissions, then the password.
+    new SetupWizard({
+      root,
+      context: detectInstallContext(environment),
+      touchDevice,
+      handlers: {
+        onRequestPermissions: requestSetupPermissions,
+        onTestSound: () => {
+          haptics.tick();
+          void soundscape.unlock().then(() => soundscape.playStarOpen(1));
+        },
+      },
+      onDone: () => ui.prepareLockAfterSetup(),
+    });
   }
 
   syncAllViews();

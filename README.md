@@ -4,6 +4,7 @@ Eine für iPhone (iOS Safari / Homescreen-PWA) und Mac optimierte WebGL-PWA mit 
 
 ## Features
 
+- **Einrichtung & Tour beim ersten Öffnen:** Vor dem Passwort erklärt ein kurzer Assistent, wie das Glas auf den Homescreen (iPhone, Safari) bzw. ins Dock (Mac, Safari) kommt, und holt die Bewegungs- und Ton-Freigabe mit Statusprüfung ein. Nach dem Passwort zeigt eine Tour mit Spotlight alle Funktionen (Sterne, Stern des Tages, Karten, Sternschnuppe, Spieluhr, Nachtlicht, Sternbild, Galerie, Ton). Die Tour läuft einmal (`spaetzle-glas-tour-v1` im localStorage) und lässt sich in „Unsere 24 Momente“ erneut starten. Testen mit `?preview=true&tour=1`; den Assistenten sieht man in einem privaten Fenster. Texte: `src/data/tourSteps.ts` und `src/ui/onboardingUi.ts`.
 - **Kosename-Schloss:** Einstieg über ihren Kosenamen für dich (`JAR_PASSWORDS` in `src/data/adventDays.ts`, Groß-/Kleinschreibung egal). Das Feld verrät die Lösung nicht; der Tipp auf „Glas öffnen“ schaltet zugleich Audio & iOS-Bewegungssensoren frei. Bei späteren Besuchen genügt ein Tipp auf „Glas aufwecken“.
 - **24 Origami-Sterne im Glas:** Eigene, leichte 3D-Physik. Auf dem iPhone verhält sich das Glas wie ein echtes Glas in der Hand (siehe „Sensor-Interaktion“), am Mac per Maus/Trackpad.
 - **Prozedurales Windspiel:** Pentatonische Klänge (D-Dur-Pentatonik) bei Kollisionen, Öffnungs-Akkorde und Stempel-Effekte direkt über die Web Audio API.
@@ -15,7 +16,7 @@ Eine für iPhone (iOS Safari / Homescreen-PWA) und Mac optimierte WebGL-PWA mit 
 - **Nachtlicht (22 bis 6 Uhr):** Das Glas dimmt sich, die Sternschnuppe zeigt nur die Nacht-Sätze (`NIGHT_LINES`), und beim Aufwecken grüßt ein Gute-Nacht-Stern. Testen mit `?preview=true&night=1` (oder `night=0`).
 - **Spieluhr (Mond-Knopf):** Das Glas wird ganz dunkel, die Sterne schweben langsam, und gemeinfreie Schlaflieder („Guten Abend, gut' Nacht“, „Stille Nacht“, „Morgen kommt der Weihnachtsmann“) laufen als Spieluhr in Schleife. Ausschalt-Timer 15/30/60 Min; danach blendet die Musik langsam aus und das Display darf wieder ausgehen. Noten in `src/audio/lullabies.ts`.
 - **Ruhige Glöckchen:** Bei starkem Schütteln spielt das Glas höchstens 4 leise Töne pro Sekunde (`src/audio/chimeLimiter.ts`), nachts zusätzlich leiser.
-- **Sternbild & Heiligabend-Finale:** Geöffnete Sterne verbinden sich mit goldenen Lichtfäden; ab dem 24. Türchen startet der Schneekugel-Modus.
+- **Sternbild & Heiligabend-Finale:** Geöffnete Sterne verbinden sich mit goldenen Lichtfäden; nach dem 24. Türchen grüßt das Glas mit „Frohe Weihnachten“.
 
 ## Sensor-Interaktion (iPhone)
 

@@ -17,6 +17,8 @@ describe("isJarPasswordValid", () => {
     expect(isJarPasswordValid(" fusili ")).toBe(true);
     expect(isJarPasswordValid("FUSILI")).toBe(true);
     expect(isJarPasswordValid("Fusilli")).toBe(true);
+    expect(isJarPasswordValid("Fussili")).toBe(true);
+    expect(isJarPasswordValid("fussilli")).toBe(true);
   });
 
   it("rejects empty or incorrect passwords, including the old date codes", () => {

@@ -18,8 +18,11 @@ export function isJarPasswordValid(input: string): boolean {
     return false;
   }
 
+  // Doubled letters don't matter ("Fussili", "Fusilli" and "Fusili" all count):
+  // nobody should fail the gate over spelling a pasta.
+  const collapse = (value: string): string => value.replace(/(.)\1+/g, "$1");
   return JAR_PASSWORDS.some(
-    (password) => password.toLowerCase() === normalized
+    (password) => collapse(password.toLowerCase()) === collapse(normalized)
   );
 }
 
