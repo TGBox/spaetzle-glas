@@ -1,6 +1,6 @@
 {
   "name": "spaetzle-glas",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "description": "A Three.js scene to display customized contents to a special person.",
   "license": "MIT",
   "type": "module",

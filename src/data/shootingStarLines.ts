@@ -20,6 +20,8 @@ export const NIGHT_LINES: readonly string[] = [
   "Ich schick dir eine Decke aus Sternenlicht. Leider nur digital. 😅",
   "Schlaf gut mein Spätzle. Was heute liegen geblieben ist, darf auch morgen noch liegen.",
   "Dieser Stern ist extra leise geflogen, um niemanden aufzuwecken. 🤫",
+  "Auch wenn du dich übermüdet und überfordert fühlst: Du machst das gut! Hab ein bisschen Mitleid mit dir selbst. ;)",
+  "Draußen ist es dunkel, drinnen ist es hell, Mavi hat Hunger und du springst ganz schnell. Gönn dir auch ein paar Minuten für dich selbst! ;)"
 ];
 
 export const DAY_LINES: readonly string[] = [
@@ -49,8 +51,10 @@ export const DAY_LINES: readonly string[] = [
   "Augenringe sind die Orden der Nachtschicht. Du hast schon eine ganze Sammlung.",
   "Dieser Stern hat nur eine Mission: dir ein 😅 abzuringen.",
   "Der Stern wollte heute einfach mal auf dem Sofa liegen. Ich hab ja gesagt. Du darfst auch.",
-  "Spoiler: Du rockst das.",
+  "Spoiler: Du rockst das!",
   "Wenn's laut wird, denk dran: Im Glas ist es ganz ruhig. 😄",
   "Wissenschaftlich erwiesen: Wer diesen Stern findet, hat sich ein Stück Schokolade verdient. 🍫",
   "😘",
+  "Gruß und Kuss vom Fusili 😘 (oder Fussili?😄)",
+  "Jemand denkt an dich!"
 ];

@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.6.0
+
+- 2026-12-02 (5ddd6cc): feat: add new shooting star lines
+
 ## SemVer v0.5.5
 
-- 2026-12-01 (0c03925): fix: update stuttgart photo captions for the map entry
+- 2026-12-01 (7f65dd0): fix: update stuttgart photo captions for the map entry
 
 ## SemVer v0.5.4
 
