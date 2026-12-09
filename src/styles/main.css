@@ -2551,3 +2551,8 @@ html:has(.preview-bar) .lullaby-panel {
     transform: translateX(-50%) translateY(0);
   }
 }
+
+/* Media card: photo strip below the player (e.g. concert photos to a song) */
+.card-media-photos {
+  margin: 0 0 16px;
+}

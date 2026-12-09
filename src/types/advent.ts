@@ -82,6 +82,8 @@ export interface AdventDay {
   readonly videoUrl?: string;
   readonly videoPosterUrl?: string;
   readonly mediaCaption?: string;
+  /** Optional photo strip on a "media" card, e.g. pictures that go with a song. */
+  readonly photos?: readonly MapPhoto[];
   readonly places?: readonly MapPlace[];
   readonly quiz?: QuizContent;
   readonly bee?: BeePuzzle;

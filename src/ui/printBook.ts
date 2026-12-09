@@ -58,7 +58,14 @@ function buildDayBody(day: AdventDay, state: PersistedAppState): string {
       const caption = day.mediaCaption
         ? `<p class="print-caption">${escapeHtml(day.mediaCaption)}</p>`
         : "";
-      return `${poster}${caption}${note}${messageMarkup(day.message)}`;
+      const photos = (day.photos ?? [])
+        .map((photo) => {
+          const photoCaption = mapPhotoCaption(photo);
+          return `${photoMarkup(mapPhotoUrl(photo), photoCaption ?? day.title)}${photoCaption ? `<p class="print-caption">${escapeHtml(photoCaption)}</p>` : ""}`;
+        })
+        .join("");
+      const photoGrid = photos ? `<div class="print-photo-grid">${photos}</div>` : "";
+      return `${poster}${caption}${note}${messageMarkup(day.message)}${photoGrid}`;
     }
     case "map": {
       const places = (day.places ?? [])

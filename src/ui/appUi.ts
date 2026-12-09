@@ -861,11 +861,17 @@ export class AppUi {
         ? `<p class="card-media-caption">${escapeHtml(day.mediaCaption)}</p>`
         : "";
 
+      const photoStripHtml =
+        day.photos && day.photos.length > 0
+          ? `<div class="card-media-photos js-media-photos"></div>`
+          : "";
+
       bodySpecificHtml = `
         <div class="card-media-stage">
           ${mediaItemsHtml}
           ${captionHtml}
         </div>
+        ${photoStripHtml}
         <p class="card-message">${escapeHtml(day.message)}</p>
       `;
     } else if (day.type === "map") {
@@ -1077,6 +1083,11 @@ export class AppUi {
       });
     }
 
+    const mediaPhotos = this.cardContainer.querySelector<HTMLElement>(".js-media-photos");
+    if (mediaPhotos && day.photos && day.photos.length > 0) {
+      this.mountPhotoStrip(mediaPhotos, day.title, day.photos);
+    }
+
     const audioPlayer =
       this.cardContainer.querySelector<HTMLAudioElement>(".js-media-audio");
     if (audioPlayer) {
@@ -1162,15 +1173,6 @@ export class AppUi {
       .filter((part): part is string => Boolean(part))
       .map(escapeHtml)
       .join(" · ");
-    const photosHtml = place.photos
-      .map(
-        (photo, index) => {
-          const url = mapPhotoUrl(photo);
-          const caption = mapPhotoCaption(photo);
-          return `<figure class="map-photo${caption ? " has-caption" : ""}"><button type="button" class="map-photo-open js-map-photo-open" data-index="${index}" aria-label="Foto ${index + 1} groß anzeigen"><img loading="lazy" decoding="async" src="${escapeHtml(url)}" alt="${escapeHtml(caption ?? `${place.name}, Foto ${index + 1}`)}" data-url="${escapeHtml(url)}" /></button>${caption ? `<figcaption class="map-photo-caption">${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
-        }
-      )
-      .join("");
     const countLabel =
       place.photos.length === 1 ? "1 Foto" : `${place.photos.length} Fotos`;
 
@@ -1180,27 +1182,50 @@ export class AppUi {
         <span class="map-place-count">${countLabel}</span>
       </div>
       ${meta ? `<p class="map-place-meta">${meta}</p>` : ""}
+      <div class="js-map-photo-host"></div>
+    `;
+
+    const host = panel.querySelector<HTMLElement>(".js-map-photo-host");
+    if (host) {
+      this.mountPhotoStrip(host, place.name, place.photos);
+    }
+  }
+
+  /**
+   * Swipeable photo strip with arrows, a counter and a fullscreen viewer on tap.
+   * Used by the map card (per place) and by media cards with `photos`.
+   */
+  private mountPhotoStrip(host: HTMLElement, title: string, photos: readonly MapPhoto[]): void {
+    const photosHtml = photos
+      .map((photo, index) => {
+        const url = mapPhotoUrl(photo);
+        const caption = mapPhotoCaption(photo);
+        return `<figure class="map-photo${caption ? " has-caption" : ""}"><button type="button" class="map-photo-open js-map-photo-open" data-index="${index}" aria-label="Foto ${index + 1} groß anzeigen"><img loading="lazy" decoding="async" src="${escapeHtml(url)}" alt="${escapeHtml(caption ?? `${title}, Foto ${index + 1}`)}" data-url="${escapeHtml(url)}" /></button>${caption ? `<figcaption class="map-photo-caption">${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
+      })
+      .join("");
+
+    host.innerHTML = `
       <div class="map-photos-wrap">
-        <div class="map-photos js-map-photos${place.photos.length === 1 ? " is-single" : ""}">${photosHtml}</div>
+        <div class="map-photos js-map-photos${photos.length === 1 ? " is-single" : ""}">${photosHtml}</div>
         ${
-          place.photos.length > 1
+          photos.length > 1
             ? `<button type="button" class="map-photos-nav is-prev js-map-photos-prev" aria-label="Vorheriges Foto">‹</button>
                <button type="button" class="map-photos-nav is-next js-map-photos-next" aria-label="Nächstes Foto">›</button>
-               <span class="map-photos-counter js-map-photos-counter">1 / ${place.photos.length}</span>`
+               <span class="map-photos-counter js-map-photos-counter">1 / ${photos.length}</span>`
             : ""
         }
       </div>
       <p class="map-photos-hint">Tippe auf ein Foto, um es groß anzusehen.</p>
     `;
 
-    const strip = panel.querySelector<HTMLElement>(".js-map-photos");
-    const counter = panel.querySelector<HTMLElement>(".js-map-photos-counter");
+    const strip = host.querySelector<HTMLElement>(".js-map-photos");
+    const counter = host.querySelector<HTMLElement>(".js-map-photos-counter");
     const currentIndex = (): number => {
       if (!strip || !strip.firstElementChild) {
         return 0;
       }
       const step = (strip.firstElementChild as HTMLElement).offsetWidth + 10;
-      return Math.max(0, Math.min(place.photos.length - 1, Math.round(strip.scrollLeft / step)));
+      return Math.max(0, Math.min(photos.length - 1, Math.round(strip.scrollLeft / step)));
     };
     const scrollToPhoto = (index: number): void => {
       const target = strip?.children[index] as HTMLElement | undefined;
@@ -1215,28 +1240,28 @@ export class AppUi {
       "scroll",
       () => {
         if (counter) {
-          counter.textContent = `${currentIndex() + 1} / ${place.photos.length}`;
+          counter.textContent = `${currentIndex() + 1} / ${photos.length}`;
         }
       },
       { passive: true }
     );
-    panel
+    host
       .querySelector(".js-map-photos-prev")
       ?.addEventListener("click", () => scrollToPhoto(Math.max(0, currentIndex() - 1)));
-    panel
+    host
       .querySelector(".js-map-photos-next")
       ?.addEventListener("click", () =>
-        scrollToPhoto(Math.min(place.photos.length - 1, currentIndex() + 1))
+        scrollToPhoto(Math.min(photos.length - 1, currentIndex() + 1))
       );
-    panel.querySelectorAll<HTMLButtonElement>(".js-map-photo-open").forEach((button) => {
+    host.querySelectorAll<HTMLButtonElement>(".js-map-photo-open").forEach((button) => {
       button.addEventListener("click", () => {
-        this.openPhotoViewer(place.name, place.photos, Number(button.dataset.index), (index) =>
+        this.openPhotoViewer(title, photos, Number(button.dataset.index), (index) =>
           scrollToPhoto(index)
         );
       });
     });
 
-    panel.querySelectorAll<HTMLImageElement>(".map-photo img").forEach((img) => {
+    host.querySelectorAll<HTMLImageElement>(".map-photo img").forEach((img) => {
       img.addEventListener("error", () => {
         const figure = img.closest("figure");
         if (figure) {
