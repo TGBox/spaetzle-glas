@@ -57,6 +57,7 @@ import {
 import type { StorageLike } from "./domain/storage";
 import { TOUR_STEPS } from "./data/tourSteps";
 import { GuidedTour, SetupWizard } from "./ui/onboardingUi";
+import { watchForAppUpdates } from "./update/appUpdates";
 
 function registerServiceWorker(): void {
   if ("serviceWorker" in navigator) {
@@ -819,6 +820,7 @@ function bootstrap(): void {
   syncAllViews();
   jarScene.start();
   registerServiceWorker();
+  watchForAppUpdates();
 }
 
 bootstrap();

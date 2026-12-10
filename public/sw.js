@@ -1,5 +1,5 @@
 // Bump the version whenever caching behaviour changes; old caches are deleted on activate.
-const CACHE_NAME = "spaetzle-glas-v2";
+const CACHE_NAME = "spaetzle-glas-v3";
 const CORE_ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -45,6 +45,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // The update check must always see the live deployment, never a cached copy.
+  if (requestUrl.pathname.endsWith("/version.json")) {
+    event.respondWith(fetch(event.request, { cache: "no-store" }));
+    return;
+  }
+
   if (isHashedAsset(requestUrl)) {
     // Cache first: a hashed file is never updated in place.
     event.respondWith(
@@ -56,9 +62,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Network first for the page, photos and media, so a new deployment shows up on the
-  // next visit. The cache is only the fallback when she is offline.
+  // next visit. The cache is only the fallback when she is offline. "no-cache" makes the
+  // browser revalidate with the server instead of trusting GitHub Pages' 10-minute max-age.
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" })
       .then((res) => putInCache(event.request, res))
       .catch(() =>
         caches
