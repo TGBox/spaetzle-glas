@@ -47,6 +47,8 @@ export interface BeeWord {
   readonly special?: boolean;
   /** Short line shown when a special word is found ("why this word matters"). */
   readonly note?: string;
+  /** Label shown before the masked word in the hints ("Unser Kurztrip: S _ _ _"). */
+  readonly hint?: string;
 }
 
 /** One tile of the "our relationship in numbers" card. */

@@ -83,6 +83,7 @@ export class BeeBoard {
   private readonly letters: string[];
   private readonly centerIndex: number;
   private readonly specialWords: Set<string>;
+  private readonly specialHintLabels: Map<string, string>;
   private found: readonly string[] = [];
 
   constructor(
@@ -101,6 +102,11 @@ export class BeeBoard {
       puzzle.words
         .filter((entry) => entry.special)
         .map((entry) => normalizeBeeWord(entry.word))
+    );
+    this.specialHintLabels = new Map(
+      puzzle.words
+        .filter((entry) => entry.special && entry.hint)
+        .map((entry) => [normalizeBeeWord(entry.word), entry.hint as string])
     );
     this.root.addEventListener("click", this.handleClick);
   }
@@ -232,7 +238,7 @@ export class BeeBoard {
       .filter((word) => this.specialWords.has(word))
       .map(
         (word) =>
-          `<span class="bee-hint is-special">${escapeHtml(maskBeeWord(word))}</span>`
+          `<div class="bee-hints"><span class="bee-hints-label">${escapeHtml(this.specialHintLabels.get(word) ?? "Unser Wort")}:</span><span class="bee-hint is-special">${escapeHtml(maskBeeWord(word))}</span></div>`
       )
       .join("");
 
@@ -261,7 +267,7 @@ export class BeeBoard {
       .join("");
 
     return `
-      ${specialHints ? `<div class="bee-hints"><span class="bee-hints-label">Unsere Wörter:</span>${specialHints}</div>` : ""}
+      ${specialHints}
       <p class="bee-hints-label">Noch offen nach Anfangsbuchstabe und Länge:</p>
       <table class="bee-hint-table"><thead><tr><th></th>${header}</tr></thead><tbody>${body}</tbody></table>
     `;

@@ -333,8 +333,8 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
       letters: "STRAßBURG",
       center: "U",
       words: [
-        { word: "STRAßBURG", special: true, note: "Mit dir nach Frankreich zu fahren war so schön und aufregend." },
-        { word: "BUS", special: true, note: "Da bin ich dir zum ersten Mal aufgefallen." },
+        { word: "STRAßBURG", special: true, hint: "Unser Kurztrip nach Frankreich", note: "Mit dir nach Frankreich zu fahren war so schön und aufregend." },
+        { word: "BUS", special: true, hint: "Wo ich dir zum ersten Mal aufgefallen bin", note: "Da bin ich dir zum ersten Mal aufgefallen." },
         { word: "GRUß" },
         { word: "STRAUß" },
         { word: "BURG" },
@@ -462,8 +462,8 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
       letters: "BRIEFKLÖP",
       center: "E",
       words: [
-        { word: "BRIEF", special: true, note: "Ohne deinen mutigen Brief hätten wir die letzten fünf Jahre nicht gehabt." },
-        { word: "KLÖPFER", special: true, note: "Unser Dorfbus." },
+        { word: "BRIEF", special: true, hint: "Was du dich damals getraut hast", note: "Ohne deinen mutigen Brief hätten wir die letzten fünf Jahre nicht gehabt." },
+        { word: "KLÖPFER", special: true, hint: "Wie unser Dorfbus heißt", note: "Unser Dorfbus." },
         { word: "ELF" },
         { word: "REIF" },
         { word: "KERL" },
