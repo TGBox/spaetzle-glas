@@ -382,12 +382,12 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
     subtitle: "Quiz: unsere Lieblingszeit",
     type: "quiz",
     yearBadge: "Jeden Abend",
-    message: "Um zehn am Abend war bei uns meistens die schönste Zeit, dann lag ich im Bett und war für dich zum Schreiben bereit.\nDer Tag war geschafft und alles Wichtige getan, und dann fing für uns zwei das eigentlich Schöne erst an. 😄\nWir haben erzählt und gelacht und manchmal noch Pläne fürs Wochenende gemacht, und am Ende hieß es dann wie immer viel zu spät: Gute Nacht. 😅\nUnd auch wenn zwischen uns oft ganz schön viele Kilometer lagen, konnten wir uns so trotzdem jeden Abend noch Gute Nacht sagen. 😙",
+    message: "Um zehn am Abend war bei uns meistens die schönste Zeit, dann lagst du schon fast im Bett und warst für mich zum Schreiben bereit.\nDer Tag war geschafft und alles Wichtige getan, und dann fing für uns zwei das eigentlich Schöne erst an. 😄\nWir haben erzählt und gelacht und manchmal noch Pläne fürs Wochenende gemacht, und am Ende hieß es dann wie immer viel zu spät: Gute Nacht. 😅\nUnd auch wenn zwischen uns oft ganz schön viele Kilometer lagen, konnten wir uns so trotzdem jeden Abend noch Gute Nacht sagen. 😙",
     quiz: {
       question: "Um welche Uhrzeit haben wir uns am allermeisten geschrieben?",
       options: ["Morgens um sieben", "Mittags um eins", "Abends um zehn"],
       correctIndex: 2,
-      wrongHint: "Nicht ganz. Denk mal dran, wo du da meistens schon lagst. 😉",
+      wrongHint: "Nicht ganz. Denk mal dran was ich in den letzten Jahren für eine Nachteule war. 😉",
     },
   },
   {
@@ -395,7 +395,7 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
     title: "Unsere Beziehung in Zahlen",
     subtitle: "Fünf Jahre WhatsApp, einmal nachgezählt",
     type: "stats",
-    yearBadge: "26.11.2021 – heute",
+    yearBadge: "26.11.2021 - heute",
     message: "Ich hab mal nachgezählt, zumindest das, was in unserem WhatsApp-Chat steht. ;) Alles, was wir uns am Telefon, bei unseren Treffen oder auf anderen Wegen erzählt haben, steckt da natürlich gar nicht drin.\n\nAm meisten überrascht hat mich, dass wir in fünf Jahren fast exakt gleich viel geschrieben haben: gerade mal 910 Nachrichten Unterschied. 😄 Und hinter jeder einzelnen Zahl stecken so viele schöne Momente mit dir. 😘",
     // Counted from the chat export up to 18.11.2026.
     stats: [
@@ -409,8 +409,7 @@ export const ADVENT_DAYS: readonly AdventDay[] = [
       { value: "795", label: "× hab dich lieb" },
       { value: "5.122", label: "Fotos per WhatsApp" },
       { value: "3.329", label: "Sprachnachrichten" },
-      { value: "360 : 34", label: "Spätzle gegen Fusili" },
-      { value: "7", label: "Orte auf unserer Landkarte", note: "und bestimmt noch einige mehr" },
+      { value: "7", label: "Orte auf unserer Landkarte", note: "und natürlich noch einige mehr" },
     ],
   },
   {
